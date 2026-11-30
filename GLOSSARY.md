@@ -48,7 +48,7 @@ A phrase in a **Thread** that the user has highlighted to keep. Highlighting is 
 _Avoid_: Highlight (as a separate thing), annotation, label, tag, term
 
 **Formal Vocabulary**:
-The established language of formal critique (elements, properties, principles, relationships) that the AI interlocutor draws on and offers to the user as material, never as a correction.
+The established language of formal critique (elements, properties, principles, relationships) that the AI interlocutor draws on and offers to the user as material, never as a correction. It comes mainly from the **Kostellow method**, plus a short supplement for what that method doesn't cover (picture words such as silhouette and overlap, symmetry, repetition, edges, parts merging). It names what is in the form, never what the form means or makes people feel, and it holds no **Style labels**. It lives in `knowledge/formal-vocabulary.md`.
 _Avoid_: Correct terms, expert terms, design knowledge (when meaning the words themselves)
 
 **Style label**:
@@ -64,7 +64,7 @@ The AI interlocutor's own description of the **Artefact**'s **Anatomy** in **For
 _Avoid_: Analysis, critique, correct reading, "what fCrit sees"
 
 **Reframe**:
-Re-voicing a **Feature** in different words, said with the same marks as the earlier wording ("you called it noodle-y ◯; one way designers name that is a continuous curvilinear line ◯"). Either the user or the AI interlocutor can do it, and it is how the interlocutor offers **Formal Vocabulary** beside the user's own word. A Reframe is an act in the conversation, not a stored link: the new and old wordings are related only by the marks they share, and neither replaces the other.
+Re-voicing a **Feature** in different words, said with the same marks as the earlier wording ("you called it noodle-y ◯; one way designers name that is a continuous curvilinear line ◯"). Either the user or the AI interlocutor can do it, and it is how the interlocutor offers **Formal Vocabulary** beside the user's own word. A Reframe can also come by analogy (a line like handwriting, a rhythm like music), which opens a way in without supplying the answer. A Reframe is an act in the conversation, not a stored link: the new and old wordings are related only by the marks they share, and neither replaces the other.
 _Avoid_: Translation, suggestion, rewording
 
 **Move**:

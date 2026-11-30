@@ -1,0 +1,5 @@
+# fCrit's instructions explain rules, with no sample dialogue
+
+The engine's instructions explain the rules in plain words (recast rather than correct, hedge where parts merge, mark only in relation to what the user is attending to, ask otherwise) and describe the moves fCrit can make, including probing questions: what each move is for and when it fits. They contain no sample dialogue. The turn format is shown with placeholders only (`"You called this {M3} [user's word]. Does it carry into {N1}?"`), never a real formal observation. Real Formal Vocabulary reaches fCrit only from the knowledge base.
+
+The reason is experience: the earlier n8n version was prompted by example, and the model kept reusing those examples, so its turns felt repetitive and every chair got the same words. Current models follow plainly stated rules well enough not to need demonstrations. The cost is less control over tone, and the test plan checks for anchoring by running fCrit on several very different chairs and confirming that its wording follows the chair, not the instructions.

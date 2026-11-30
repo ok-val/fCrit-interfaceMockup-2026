@@ -2,6 +2,9 @@ ref/
 tests/
 node_modules/
 dist/
+test-images/
 
 .vercel
 .references/
+.env
+

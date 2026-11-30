@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "anatomy": "node --env-file=.env scripts/anatomy-pass.mjs"
   },
   "repository": {
     "type": "git",
@@ -21,7 +22,10 @@
   },
   "homepage": "https://github.com/ok-val/fCrit-interfaceMockup-2026#readme",
   "devDependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "sharp": "^0.35.6",
     "vercel": "^56.3.2",
-    "vite": "^8.1.5"
+    "vite": "^8.1.5",
+    "zod": "^4.6.7"
   }
 }

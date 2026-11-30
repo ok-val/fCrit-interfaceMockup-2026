@@ -1,0 +1,79 @@
+<!doctype html>
+<!-- Template for test-images/anatomy-out/review.html. scripts/anatomy-pass.mjs fills in DATA. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Anatomy pass: review</title>
+<style>
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 0; background: #f6f5f2; color: #222; }
+  header { padding: 12px 20px; background: #fff; border-bottom: 1px solid #ddd; position: sticky; top: 0; z-index: 2; display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+  header h1 { font-size: 16px; margin: 0; }
+  .key span { display: inline-block; padding: 1px 8px; border-radius: 4px; margin-right: 6px; border: 2px solid; }
+  .plain { border-color: #2f8f4e; } .reads { border-color: #d08a00; border-style: dashed; } .open { border-color: #c0392b; border-style: dotted; }
+  main { padding: 20px; display: grid; gap: 28px; }
+  section { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 16px; display: grid; grid-template-columns: minmax(0, 520px) 1fr; gap: 20px; }
+  .stage { position: relative; align-self: start; }
+  .stage img { width: 100%; display: block; }
+  .box { position: absolute; border: 2px solid; box-sizing: border-box; pointer-events: none; }
+  .box b { position: absolute; top: -2px; left: -2px; font: 600 11px system-ui; color: #fff; padding: 0 4px; }
+  .box.plain b { background: #2f8f4e; } .box.reads b { background: #d08a00; } .box.open b { background: #c0392b; }
+  .box.dim { opacity: .12; } .box.hi { border-width: 3px; box-shadow: 0 0 0 9999px rgba(0,0,0,.25); z-index: 1; }
+  h2 { margin: 0 0 4px; font-size: 15px; }
+  .meta { color: #777; font-size: 12px; margin-bottom: 10px; }
+  table { border-collapse: collapse; width: 100%; }
+  td { padding: 4px 6px; border-top: 1px solid #eee; vertical-align: top; }
+  tr:hover { background: #fff8d6; cursor: default; }
+  td.lv { white-space: nowrap; font-size: 12px; }
+  .note { color: #666; font-size: 12px; }
+  label { font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Anatomy pass: review</h1>
+  <div class="key"><span class="plain">plain</span><span class="reads">reads as</span><span class="open">open</span></div>
+  <label><input type="checkbox" id="labels" checked> labels on boxes</label>
+  <span class="meta" id="totals"></span>
+</header>
+<main id="main"></main>
+<script>
+const DATA = /*DATA*/[];
+const cls = (l) => (l === "plain" ? "plain" : l === "open" ? "open" : "reads");
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+let cost = 0;
+for (const r of DATA) {
+  cost += r.cost_estimate_usd || 0;
+  const a = r.anatomy;
+  const sec = document.createElement("section");
+  const boxes = a.pieces.map((p) => {
+    const x1 = Math.min(p.box.x1, p.box.x2), x2 = Math.max(p.box.x1, p.box.x2);
+    const y1 = Math.min(p.box.y1, p.box.y2), y2 = Math.max(p.box.y1, p.box.y2);
+    const s = `left:${(x1 / r.width) * 100}%;top:${(y1 / r.height) * 100}%;width:${((x2 - x1) / r.width) * 100}%;height:${((y2 - y1) / r.height) * 100}%`;
+    return `<div class="box ${cls(p.level)}" data-id="${esc(p.id)}" style="${s}"><b>${esc(p.id)}</b></div>`;
+  }).join("");
+  const rows = a.pieces.map((p) => `
+    <tr data-id="${esc(p.id)}">
+      <td><b>${esc(p.id)}</b></td>
+      <td>${esc(p.name)}${p.merges_with.length ? ` <span class="note">(continuous with ${p.merges_with.map(esc).join(", ")})</span>` : ""}
+        ${p.note ? `<div class="note">${esc(p.note)}</div>` : ""}</td>
+      <td class="lv"><span class="${cls(p.level)}" style="border-width:0 0 2px;border-style:inherit">${esc(p.level)}</span></td>
+    </tr>`).join("");
+  sec.innerHTML = `
+    <div class="stage"><img src="${esc(r.image)}" alt="${esc(r.id)}">${boxes}</div>
+    <div>
+      <h2>${esc(r.id)}: ${esc(a.artefact.kind)} <span class="note">(${esc(a.artefact.level)})</span></h2>
+      <div class="meta">${a.pieces.length} pieces · ${esc(r.model)} · effort ${esc(r.effort)} · ${r.usage.input_tokens} in / ${r.usage.output_tokens} out · ~$${r.cost_estimate_usd} · ${r.seconds}s</div>
+      <table>${rows}</table>
+    </div>`;
+  sec.querySelectorAll("tr").forEach((tr) => {
+    tr.addEventListener("mouseenter", () => sec.querySelectorAll(".box").forEach((b) => b.classList.add(b.dataset.id === tr.dataset.id ? "hi" : "dim")));
+    tr.addEventListener("mouseleave", () => sec.querySelectorAll(".box").forEach((b) => b.classList.remove("hi", "dim")));
+  });
+  document.getElementById("main").appendChild(sec);
+}
+document.getElementById("totals").textContent = `${DATA.length} photos · ~$${cost.toFixed(3)} total (estimate)`;
+document.getElementById("labels").addEventListener("change", (e) =>
+  document.querySelectorAll(".box b").forEach((b) => (b.style.display = e.target.checked ? "" : "none")));
+</script>
+</body>
+</html>

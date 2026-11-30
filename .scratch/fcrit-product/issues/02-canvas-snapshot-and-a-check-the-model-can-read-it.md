@@ -9,5 +9,5 @@
 - [ ] A Snapshot can be rendered from a photo and a list of marks, and viewed as an image for checking by eye.
 - [ ] Tags are legible and each badge sits clearly on its own circle, including when circles overlap.
 - [ ] The text list matches the tags drawn.
-- [ ] The expected cost of the check is stated and approved before it runs (estimate about $0.20).
+- [ ] The expected cost of the check is stated and approved before it runs (estimate about $0.15).
 - [ ] The result (how often the model names the right piece per tag) is recorded in the test plan, along with any rendering change it led to.

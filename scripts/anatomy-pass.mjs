@@ -10,7 +10,7 @@
 //   npm run anatomy -- --review                  rebuild review.html only
 //
 // Options: --model <id>  --effort low|medium|high  --force (re-run done photos)
-//          --rates <in>,<out>  dollars per million tokens, for the cost line
+//          --rates <in>,<out>  dollars per million tokens, for a model not in PRICES
 //
 // The photos' info.json (names, designers, years) is never sent to the model:
 // fCrit names forms, not products or designers.
@@ -40,9 +40,16 @@ const ids = args.filter((a, i) => !a.startsWith("--") && !optNames.has(args[i - 
 
 const MODEL = opt("model", "claude-opus-5-5");
 const EFFORT = opt("effort", "medium");
-// Placeholder rates: check the pricing page and pass --rates for the real figure.
-const [RATE_IN, RATE_OUT] = opt("rates", "5,25").split(",").map(Number);
-const RATES_ASSUMED = !args.includes("--rates");
+// Dollars per million tokens, from the owner's pricing page check (2026-11-30).
+// Output includes thinking tokens.
+const PRICES = {
+  "claude-opus-5-5": { input: 4, output: 20, cacheRead: 0.2, cacheWrite5m: 5, cacheWrite1h: 8 },
+};
+const custom = opt("rates", null)?.split(",").map(Number);
+const PRICE = custom
+  ? { input: custom[0], output: custom[1], cacheRead: custom[0] * 0.05, cacheWrite5m: custom[0] * 1.25, cacheWrite1h: custom[0] * 2 }
+  : PRICES[MODEL];
+if (!PRICE) console.warn(`No prices for ${MODEL}; costs will show as 0. Pass --rates <in>,<out>.`);
 
 // ---------- the instructions (rules, no sample dialogue: ADR 0004) ----------
 const SYSTEM = `You read the Anatomy of an Artefact from a single photograph.
@@ -116,10 +123,19 @@ function messagesFor(img) {
   ];
 }
 
-const dollars = (u) =>
-  ((u.input_tokens + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0)) * RATE_IN +
-    u.output_tokens * RATE_OUT) /
-  1e6;
+const dollars = (u) => {
+  if (!PRICE) return 0;
+  const w5 = u.cache_creation?.ephemeral_5m_input_tokens ?? u.cache_creation_input_tokens ?? 0;
+  const w1 = u.cache_creation?.ephemeral_1h_input_tokens ?? 0;
+  return (
+    (u.input_tokens * PRICE.input +
+      (u.cache_read_input_tokens ?? 0) * PRICE.cacheRead +
+      w5 * PRICE.cacheWrite5m +
+      w1 * PRICE.cacheWrite1h +
+      u.output_tokens * PRICE.output) /
+    1e6
+  );
+};
 
 // ---------- review page ----------
 function buildReview() {
@@ -231,7 +247,7 @@ if (flag("estimate")) {
 } else if (ran) {
   console.log(
     `\n${ran} photo(s): ${totalIn} in / ${totalOut} out, ~$${totalCost.toFixed(3)}` +
-      (RATES_ASSUMED ? `  (assumed $${RATE_IN}/$${RATE_OUT} per MTok; check the pricing page and pass --rates)` : ""),
+      (custom ? `  (custom rates $${PRICE.input}/$${PRICE.output} per MTok)` : ""),
   );
   buildReview();
 }

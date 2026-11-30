@@ -17,5 +17,5 @@ The instructions state rules in plain words with no sample dialogue (ADR 0004): 
 - [ ] The runner checks automatically: valid turn JSON; every tag resolves to a real or new mark; exactly one question; every new mark sits near or relates to a mark the user made; no Style labels; any Formal Vocabulary used appears in the knowledge base.
 - [ ] The review page shows each turn with its circles drawn on the photo, the automatic check results, and a pass/fail control for the owner.
 - [ ] The same scenario on different photos can be compared side by side (the anchoring check).
-- [ ] Expected cost is stated and approved before any paid run (estimate $1–1.50 for 32 turns); the actual cost per turn is reported.
+- [ ] Expected cost is stated and approved before any paid run (estimate $0.80–1.20 for 32 turns); the actual cost per turn is reported.
 - [ ] Results that change the test plan or the instructions are recorded.

@@ -91,7 +91,7 @@ The place on the **Artefact** a turn is about. It is made in exactly one turn by
 _Avoid_: Freehand highlight, highlight, drawing
 
 **Pointer**:
-A plain curved line from words (an Insight or a turn) to the rim of an **Artefact Mark**. Pointers appear only on hover, never at rest.
+A plain curved line from words (an Insight or a turn) to the rim of an **Artefact Mark**. Pointers appear only on hover, never at rest. There is one style: whether the mark was made in the words' own turn or referenced from another doesn't change the line, because the hover answers only *which* feature the words are about.
 _Avoid_: Line, connector, arrow
 
 **Canvas Snapshot**:

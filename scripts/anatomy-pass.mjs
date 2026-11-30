@@ -10,23 +10,22 @@
 //   npm run anatomy -- --review                  rebuild review.html only
 //
 // Options: --model <id>  --effort low|medium|high  --force (re-run done photos)
-//          --rates <in>,<out>  dollars per million tokens, for a model not in PRICES
+//          --rates <in>,<out>  dollars per million tokens, for a model not in PRICES (lib/model.mjs)
 //
 // The photos' info.json (names, designers, years) is never sent to the model:
 // fCrit names forms, not products or designers.
 
 import fs from "node:fs";
 import path from "node:path";
-import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
-import sharp from "sharp";
+import { normalisePhoto } from "../lib/photo.mjs";
+import { DEFAULT_MODEL, priceFor, dollars, createModelClient, imageBlock } from "../lib/model.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const IMAGES = path.join(ROOT, "test-images");
 const OUT = path.join(IMAGES, "anatomy-out");
 const OUT_IMG = path.join(OUT, "img");
-const LONG_EDGE = 1024; // stays under the API's own resize threshold, so box pixels match what the model saw
 
 // ---------- arguments ----------
 const args = process.argv.slice(2);
@@ -38,17 +37,10 @@ const opt = (name, fallback) => {
 const optNames = new Set(["--model", "--effort", "--rates"]);
 const ids = args.filter((a, i) => !a.startsWith("--") && !optNames.has(args[i - 1]));
 
-const MODEL = opt("model", "claude-opus-5-5");
+const MODEL = opt("model", DEFAULT_MODEL);
 const EFFORT = opt("effort", "medium");
-// Dollars per million tokens, from the owner's pricing page check (2026-11-30).
-// Output includes thinking tokens.
-const PRICES = {
-  "claude-opus-5-5": { input: 4, output: 20, cacheRead: 0.2, cacheWrite5m: 5, cacheWrite1h: 8 },
-};
 const custom = opt("rates", null)?.split(",").map(Number);
-const PRICE = custom
-  ? { input: custom[0], output: custom[1], cacheRead: custom[0] * 0.05, cacheWrite5m: custom[0] * 1.25, cacheWrite1h: custom[0] * 2 }
-  : PRICES[MODEL];
+const PRICE = priceFor(MODEL, custom);
 if (!PRICE) console.warn(`No prices for ${MODEL}; costs will show as 0. Pass --rates <in>,<out>.`);
 
 // ---------- the instructions (rules, no sample dialogue: ADR 0004) ----------
@@ -97,18 +89,12 @@ function listPhotos() {
     .sort((a, b) => a.id.localeCompare(b.id));
 }
 
-// Re-encode as JPEG with the long edge capped, so format and coordinate frame are known.
-async function normalise(photo) {
+// Normalise, and keep the JPEG the model saw for the review page.
+async function normaliseAndKeep(photo) {
+  const img = await normalisePhoto(photo.file);
   fs.mkdirSync(OUT_IMG, { recursive: true });
-  const dest = path.join(OUT_IMG, `${photo.id}.jpg`);
-  const { data, info } = await sharp(photo.file, { limitInputPixels: false })
-    .rotate()
-    .resize(LONG_EDGE, LONG_EDGE, { fit: "inside", withoutEnlargement: true })
-    .flatten({ background: "#ffffff" })
-    .jpeg({ quality: 88 })
-    .toBuffer({ resolveWithObject: true });
-  fs.writeFileSync(dest, data);
-  return { b64: data.toString("base64"), width: info.width, height: info.height };
+  fs.writeFileSync(path.join(OUT_IMG, `${photo.id}.jpg`), img.data);
+  return img;
 }
 
 function messagesFor(img) {
@@ -116,26 +102,12 @@ function messagesFor(img) {
     {
       role: "user",
       content: [
-        { type: "image", source: { type: "base64", media_type: "image/jpeg", data: img.b64 } },
+        imageBlock(img),
         { type: "text", text: `Image size: ${img.width} x ${img.height} pixels. Read the Anatomy of the Artefact in this photo.` },
       ],
     },
   ];
 }
-
-const dollars = (u) => {
-  if (!PRICE) return 0;
-  const w5 = u.cache_creation?.ephemeral_5m_input_tokens ?? u.cache_creation_input_tokens ?? 0;
-  const w1 = u.cache_creation?.ephemeral_1h_input_tokens ?? 0;
-  return (
-    (u.input_tokens * PRICE.input +
-      (u.cache_read_input_tokens ?? 0) * PRICE.cacheRead +
-      w5 * PRICE.cacheWrite5m +
-      w1 * PRICE.cacheWrite1h +
-      u.output_tokens * PRICE.output) /
-    1e6
-  );
-};
 
 // ---------- review page ----------
 function buildReview() {
@@ -166,12 +138,13 @@ if (!chosen.length) {
   console.log("Nothing to do. Name photos (e.g. chair-0001), or pass --all. See the header of this file.");
   process.exit(0);
 }
-if (!process.env.ANTHROPIC_API_KEY) {
-  console.error("ANTHROPIC_API_KEY is not set. Run through `npm run anatomy`, which loads .env.");
+let client;
+try {
+  client = createModelClient("Run through `npm run anatomy`, which loads .env.");
+} catch (err) {
+  console.error(err.message);
   process.exit(1);
 }
-
-const client = new Anthropic();
 let totalIn = 0, totalOut = 0, totalCost = 0, ran = 0;
 
 for (const photo of chosen) {
@@ -180,7 +153,7 @@ for (const photo of chosen) {
     console.log(`${photo.id}: already done, skipping (use --force to re-run)`);
     continue;
   }
-  const img = await normalise(photo);
+  const img = await normaliseAndKeep(photo);
 
   if (flag("estimate")) {
     const count = await client.messages.countTokens({ model: MODEL, system: SYSTEM, messages: messagesFor(img) });
@@ -205,7 +178,7 @@ for (const photo of chosen) {
     }
     const text = msg.content.filter((b) => b.type === "text").map((b) => b.text).join("");
     const anatomy = Anatomy.parse(JSON.parse(text));
-    const cost = dollars(msg.usage);
+    const cost = dollars(msg.usage, PRICE);
     fs.mkdirSync(OUT, { recursive: true });
     fs.writeFileSync(
       outFile,

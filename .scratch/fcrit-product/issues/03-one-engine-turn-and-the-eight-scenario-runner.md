@@ -18,7 +18,7 @@ The instructions state rules in plain words with no sample dialogue (ADR 0004): 
 - [x] The review page shows each turn with its circles drawn on the photo, the automatic check results, and a pass/fail control for the owner.
 - [x] The same scenario on different photos can be compared side by side (the anchoring check).
 - [x] Expected cost is stated and approved before any paid run (estimate $0.80–1.20 for 32 turns); the actual cost per turn is reported.
-- [ ] Results that change the test plan or the instructions are recorded.
+- [x] Results that change the test plan or the instructions are recorded.
 
 ## Comments
 
@@ -34,3 +34,16 @@ The instructions state rules in plain words with no sample dialogue (ADR 0004): 
   - The instructions say not to repeat the user's style label, and the check fails any mention of one.
 
 **2026-12-01 (agent):** Owner approved; ran `npm run scenarios -- --all`. 32 turns, $0.457 actual (about $0.014 a turn, about 310 output tokens a turn). 30 of 32 passed every automatic check; chair-0004:2 and :7 failed "new marks follow the user". Results, and the repeated openings across photos (anchoring), are recorded in `docs/test-plan.md`. Review page: `test-images/engine-scenarios/out/review.html`. Still open: the owner's pass/fail per turn, and any change to the instructions that follows from it (last box).
+
+**2026-12-01 (agent):** Owner review done: **32 of 32 turns passed** (`test-images/engine-scenarios/out/engine-verdicts.json`, local; no notes). Recorded in `docs/test-plan.md`:
+
+- The owner passed both turns that failed "new marks follow the user" (chair-0004:2 and :7). The check is stricter than the owner; it stays as a flag for review, not a failure.
+- The repeated openings across photos (scenario 3 "Whether it's good is your call…", scenario 6 "That's fine/fair…", "You've circled…") passed too, so they do not fail the anchoring check for now.
+- No change to the instructions follows from the review, so the last box is ticked. `docs/open-questions.md` is removed; open questions live in ticket comments.
+
+Two rule questions from the first comment are still open for the owner. Neither blocks 05:
+
+- One question per turn: *exactly* (instructions, check, test plan) or *at most* (glossary, Move)? Today every turn ends with a question, an Answer turn included.
+- Never repeat the user's style label, even when quoting lettering in the Artefact (poster-0001 reads "BAUHAUS")? The glossary only asks fCrit to ask what in the form makes it look that way.
+
+The knowledge base size question (7,799 tokens, not about 5k) moves to 04.

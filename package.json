@@ -8,6 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "anatomy": "node --env-file=.env scripts/anatomy-pass.mjs",
+    "snapshot": "node scripts/snapshot.mjs",
+    "snapshot-check": "node --env-file=.env scripts/snapshot-check.mjs",
     "test": "node --test \"lib/**/*.test.mjs\"",
     "check": "npm run build && npm test",
     "prepare": "git config core.hooksPath .githooks || true"

@@ -6,9 +6,13 @@
 //
 //   npm run snapshot-check -- --render      draw the Snapshots only, to check by eye (free)
 //   npm run snapshot-check -- --estimate    count input tokens (free, no model call)
-//   npm run snapshot-check                  run every photo in marks.json (paid)
+//   npm run snapshot-check -- --all         run every photo in marks.json (paid)
+//   npm run snapshot-check -- chair-0004    run named photos (paid)
 //
 // Options: --model <id>  --effort low|medium|high
+//          --rates <in>,<out>  dollars per million tokens, for a model not in PRICES (lib/model.mjs)
+//
+// The model must pick each answer from the piece names, so a miss is a misreading, not a wording slip.
 //
 // Only the Snapshot image, its text list and the piece names are sent: never info.json,
 // answer-key.md, or which piece a circle is meant to be on.
@@ -32,24 +36,37 @@ const opt = (name, fallback) => {
   const i = args.indexOf(`--${name}`);
   return i >= 0 && args[i + 1] ? args[i + 1] : fallback;
 };
+const optNames = new Set(["--model", "--effort", "--rates"]);
+const ids = args.filter((a, i) => !a.startsWith("--") && !optNames.has(args[i - 1]));
+
 const MODEL = opt("model", DEFAULT_MODEL);
 const EFFORT = opt("effort", "medium");
-const PRICE = priceFor(MODEL);
-if (!PRICE) console.warn(`No prices for ${MODEL}; costs will show as 0.`);
+const custom = opt("rates", null)?.split(",").map(Number);
+const PRICE = priceFor(MODEL, custom);
+if (!PRICE) console.warn(`No prices for ${MODEL}; costs will show as 0. Pass --rates <in>,<out>.`);
 
 // ---------- the instructions (rules, no sample dialogue: ADR 0004) ----------
 const SYSTEM = `You are shown a Canvas Snapshot: a photo of an Artefact with soft circles drawn on it. Each circle carries a short tag (M1, M2, and so on) in a dark badge on its own rim. A text list keyed by the same tags comes with the image.
 
 You are also given the names of the Artefact's pieces. For each tag, say which one of those pieces the circle sits on: the piece the circle is drawn around, not one its line merely crosses. Left and right are as seen in the photo. Use a name exactly as given. Answer every tag in the list, once each.`;
 
-const Answers = z.object({ answers: z.array(z.object({ tag: z.string(), piece: z.string() })) });
+// Per photo: each answer must be one of that photo's piece names.
+const answersFor = (pieces) => z.object({ answers: z.array(z.object({ tag: z.string(), piece: z.enum(pieces) })) });
 
 // ---------- helpers ----------
 const fixture = JSON.parse(fs.readFileSync(path.join(DIR, "marks.json"), "utf8"));
-const photoIds = Object.keys(fixture).filter((k) => !k.startsWith("_"));
+const allIds = Object.keys(fixture).filter((k) => !k.startsWith("_"));
+const unknown = ids.filter((id) => !allIds.includes(id));
+if (unknown.length) console.warn(`Not in marks.json: ${unknown.join(", ")}`);
+const photoIds = flag("all") || flag("render") ? allIds : allIds.filter((id) => ids.includes(id));
+if (!photoIds.length) {
+  console.log("Nothing to do. Name photos (e.g. chair-0004), or pass --all. See the header of this file.");
+  process.exit(0);
+}
 
 async function snapshotFor(id) {
   const file = fs.readdirSync(IMAGES).find((f) => path.parse(f).name === id && /\.(jpe?g|png|webp)$/i.test(f));
+  if (!file) throw new Error(`${id}: no photo in test-images/`);
   const photo = await normalisePhoto(path.join(IMAGES, file));
   // Plausible list entries; only the geometry and the tags matter for this check.
   const marks = fixture[id].marks.map((m, i) => ({
@@ -107,6 +124,7 @@ try {
 }
 
 let totalIn = 0, totalOut = 0, totalCost = 0, right = 0, asked = 0;
+const failed = []; // photos with no answer at all: counted apart, never silently dropped
 const results = [];
 
 for (const id of photoIds) {
@@ -122,6 +140,7 @@ for (const id of photoIds) {
     continue;
   }
 
+  const Answers = answersFor(fixture[id].pieces);
   try {
     const msg = await client.messages
       .stream({
@@ -134,6 +153,7 @@ for (const id of photoIds) {
       .finalMessage();
     if (msg.stop_reason === "refusal" || msg.stop_reason === "max_tokens") {
       console.error(`${id}: stopped (${msg.stop_reason})`);
+      failed.push(id);
       continue;
     }
     const text = msg.content.filter((b) => b.type === "text").map((b) => b.text).join("");
@@ -156,13 +176,15 @@ for (const id of photoIds) {
     for (const r of rows) console.log(`  ${r.right ? "ok  " : "MISS"} ${r.tag}: expected ${r.expected}, said ${r.said}`);
   } catch (err) {
     console.error(`${id}: failed: ${err.message}`);
+    failed.push(id);
   }
 }
 
 if (flag("estimate")) {
   console.log(`Total ${totalIn} input tokens; output is not counted (expect a few hundred to ~1.5k per photo with thinking).`);
-} else if (asked) {
-  fs.writeFileSync(path.join(OUT, "results.json"), JSON.stringify({ ran_at: new Date().toISOString(), results }, null, 2));
+} else if (asked || failed.length) {
+  fs.writeFileSync(path.join(OUT, "results.json"), JSON.stringify({ ran_at: new Date().toISOString(), results, failed }, null, 2));
   console.log(`\n${right}/${asked} tags read right. ${totalIn} in / ${totalOut} out, ~$${totalCost.toFixed(3)}`);
+  if (failed.length) console.log(`No answer for: ${failed.join(", ")} (not in the count above)`);
   console.log(`Snapshots and results: ${path.relative(ROOT, OUT)}`);
 }

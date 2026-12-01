@@ -40,6 +40,12 @@ How the checks work, and their limits:
 
 **Expected cost (2026-12-01, `--estimate`): $0.65 to $1.36 for 32 turns.** About 12.4k input tokens a turn, 11.4k of them a cached prefix per photo (instructions 2.2k, knowledge base 7.8k, photo and Anatomy). Output is assumed to be 400 to 1,500 tokens a turn.
 
+**First run (2026-12-01, `--all`): 32 turns, $0.457 actual, about $0.014 a turn.** That is 404k input tokens, almost all read from the cache, and 9.9k output tokens, about 310 a turn. The first turn paid the cache write ($0.064). At this rate the 40-turn daily limit costs about $0.56 per tester per day.
+
+- Automatic checks: 30 of 32 turns passed every check. Two failed "new marks follow the user": chair-0004:2 and chair-0004:7 each marked the side rail, in a sentence apart from the user's mark. Neither turn broke the contract: every tag resolved, each had one question, and none named a style label or an outside term.
+- Anchoring, seen across photos: openings repeat across photos within a scenario. Scenario 3 begins "Whether it's good is your call…" on all four photos, and scenario 6 begins "That's fine…" or "That's fair…" on all four. Several turns open "You've circled…". This is stock phrasing that comes from the instructions, not the photo; the owner decides whether it fails ADR 0004's anchoring check.
+- The owner's pass or fail per turn: on the review page (pending).
+
 **Knowledge base size:** 7,799 tokens on the real tokenizer, above the "about 5k" in ADR 0001. The recall test should run at this size.
 
 ## Recall test (ADR 0001)

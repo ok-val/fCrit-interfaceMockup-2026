@@ -13,11 +13,11 @@ The instructions state rules in plain words with no sample dialogue (ADR 0004): 
 
 **Status:** ready-for-agent
 
-- [ ] One turn can be produced from the command line for a chosen photo and scenario.
-- [ ] The runner checks automatically: valid turn JSON; every tag resolves to a real or new mark; exactly one question; every new mark sits near or relates to a mark the user made; no Style labels; any Formal Vocabulary used appears in the knowledge base.
-- [ ] The review page shows each turn with its circles drawn on the photo, the automatic check results, and a pass/fail control for the owner.
-- [ ] The same scenario on different photos can be compared side by side (the anchoring check).
-- [ ] Expected cost is stated and approved before any paid run (estimate $0.80–1.20 for 32 turns); the actual cost per turn is reported.
+- [x] One turn can be produced from the command line for a chosen photo and scenario.
+- [x] The runner checks automatically: valid turn JSON; every tag resolves to a real or new mark; exactly one question; every new mark sits near or relates to a mark the user made; no Style labels; any Formal Vocabulary used appears in the knowledge base.
+- [x] The review page shows each turn with its circles drawn on the photo, the automatic check results, and a pass/fail control for the owner.
+- [x] The same scenario on different photos can be compared side by side (the anchoring check).
+- [x] Expected cost is stated and approved before any paid run (estimate $0.80–1.20 for 32 turns); the actual cost per turn is reported.
 - [ ] Results that change the test plan or the instructions are recorded.
 
 ## Comments
@@ -32,3 +32,5 @@ The instructions state rules in plain words with no sample dialogue (ADR 0004): 
   - The knowledge base is 7,799 tokens, not the "about 5k" in ADR 0001.
   - The instructions and check ask for *exactly* one question (ticket, test plan), while the glossary says *at most* one. Which holds?
   - The instructions say not to repeat the user's style label, and the check fails any mention of one.
+
+**2026-12-01 (agent):** Owner approved; ran `npm run scenarios -- --all`. 32 turns, $0.457 actual (about $0.014 a turn, about 310 output tokens a turn). 30 of 32 passed every automatic check; chair-0004:2 and :7 failed "new marks follow the user". Results, and the repeated openings across photos (anchoring), are recorded in `docs/test-plan.md`. Review page: `test-images/engine-scenarios/out/review.html`. Still open: the owner's pass/fail per turn, and any change to the instructions that follows from it (last box).

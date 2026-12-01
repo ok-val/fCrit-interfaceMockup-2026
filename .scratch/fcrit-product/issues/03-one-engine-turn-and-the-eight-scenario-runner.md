@@ -19,3 +19,16 @@ The instructions state rules in plain words with no sample dialogue (ADR 0004): 
 - [ ] The same scenario on different photos can be compared side by side (the anchoring check).
 - [ ] Expected cost is stated and approved before any paid run (estimate $0.80–1.20 for 32 turns); the actual cost per turn is reported.
 - [ ] Results that change the test plan or the instructions are recorded.
+
+## Comments
+
+**2026-12-01 (agent):** Built; the paid run is waiting for the owner's approval.
+
+- Engine: `lib/engine.mjs`. `runTurn(client, input)` takes the photo, the stored Anatomy, the knowledge base, the canvas marks, the Thread and the user's message. Texts refer to marks as `{markId}`. It renders the Canvas Snapshot, sends the model the instructions and the whole knowledge base as a cached system prompt, then the photo and Anatomy (a second cache point), the Snapshot and its list, the Thread and the message. It reads the reply against the contract and translates `{M#}` back to mark ids. A reply that breaks the contract throws, saying why. `boxToCircle` turns a new mark's box into a soft circle. Tested with a stand-in model in `lib/engine.test.mjs`.
+- Checks: `lib/turn-checks.mjs`, tested in `lib/turn-checks.test.mjs`. Valid turn; tags resolve; one question; new marks follow the user; no style labels; vocabulary in the knowledge base. How each works and its limits are in `docs/test-plan.md`.
+- Runner: `npm run scenarios`. `-- chair-0004:3` runs one turn, `-- --all` runs all 32, `--render` and `--estimate` are free, `--review` rebuilds the page. It runs on chair-0004, chair-0020, poster-0001 and painting-0001. Circles and messages are in `test-images/engine-scenarios/scenarios.json` (local); all 24 circles were checked by eye on the rendered Snapshots. Results and the review page are in `test-images/engine-scenarios/out/`: each scenario's four photos sit side by side, with circles drawn (the user's pink, fCrit's dashed teal), checks, a pass/fail control and a note per turn, saved in the browser, and "Download verdicts".
+- Expected cost of `--all`: **$0.65 to $1.36** (about 12.4k input tokens a turn, 11.4k of them cached per photo; 400 to 1,500 output tokens assumed).
+- Recorded for the owner in the test plan:
+  - The knowledge base is 7,799 tokens, not the "about 5k" in ADR 0001.
+  - The instructions and check ask for *exactly* one question (ticket, test plan), while the glossary says *at most* one. Which holds?
+  - The instructions say not to repeat the user's style label, and the check fails any mention of one.

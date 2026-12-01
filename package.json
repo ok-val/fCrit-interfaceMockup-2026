@@ -10,6 +10,7 @@
     "anatomy": "node --env-file=.env scripts/anatomy-pass.mjs",
     "snapshot": "node scripts/snapshot.mjs",
     "snapshot-check": "node --env-file-if-exists=.env scripts/snapshot-check.mjs",
+    "scenarios": "node --env-file-if-exists=.env scripts/engine-scenarios.mjs",
     "test": "node --test \"lib/**/*.test.mjs\"",
     "check": "npm run build && npm test",
     "prepare": "git config core.hooksPath .githooks || true"

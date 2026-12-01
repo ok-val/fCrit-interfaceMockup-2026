@@ -1,0 +1,157 @@
+<!doctype html>
+<!-- Template for test-images/engine-scenarios/out/review.html. scripts/engine-scenarios.mjs fills in DATA. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Engine scenarios: review</title>
+<style>
+  body { font: 14px/1.45 system-ui, sans-serif; margin: 0; background: #f6f5f2; color: #222; }
+  header { padding: 10px 20px; background: #fff; border-bottom: 1px solid #ddd; position: sticky; top: 0; z-index: 3; display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+  header h1 { font-size: 16px; margin: 0; }
+  .meta { color: #777; font-size: 12px; }
+  button { font: inherit; padding: 3px 10px; }
+  main { padding: 16px 20px 60px; display: grid; gap: 28px; }
+  section > h2 { font-size: 15px; margin: 0 0 2px; }
+  section > .passes { color: #555; margin-bottom: 10px; }
+  .row { display: grid; grid-template-columns: repeat(var(--cols), minmax(260px, 1fr)); gap: 14px; align-items: start; }
+  .cell { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 10px; display: grid; gap: 8px; }
+  .cell.pass { border-color: #2f8f4e; box-shadow: 0 0 0 2px #2f8f4e33; }
+  .cell.fail { border-color: #c0392b; box-shadow: 0 0 0 2px #c0392b33; }
+  .cell.empty { color: #999; font-style: italic; }
+  .cell h3 { font-size: 13px; margin: 0; }
+  .stage { position: relative; }
+  .stage img { width: 100%; display: block; border-radius: 4px; }
+  .stage svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .turn { padding: 6px 8px; border-radius: 6px; }
+  .turn.user { background: #f1eee8; }
+  .turn.fcrit { background: #e6f2f1; }
+  .turn.fcrit.reply { border: 1px solid #1c8c82; }
+  .turn b { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: #777; display: block; }
+  .chip { display: inline-block; font: 600 10px system-ui; color: #fff; border-radius: 9px; padding: 0 5px; vertical-align: 1px; }
+  .chip.user { background: #ff2d78; } .chip.fcrit { background: #1c8c82; } .chip.bad { background: #999; }
+  .error { color: #c0392b; }
+  ul.checks { list-style: none; margin: 0; padding: 0; font-size: 12px; }
+  ul.checks li { padding: 1px 0; }
+  .ok { color: #2f8f4e; } .no { color: #c0392b; font-weight: 600; } .na { color: #999; }
+  .expect { font-size: 12px; color: #555; }
+  .verdict { display: flex; gap: 10px; align-items: center; font-size: 13px; flex-wrap: wrap; }
+  .verdict textarea { width: 100%; font: inherit; font-size: 12px; min-height: 2.6em; box-sizing: border-box; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Engine scenarios: review</h1>
+  <span class="meta" id="totals"></span>
+  <button id="export">Download verdicts</button>
+</header>
+<main id="main"></main>
+<script>
+const DATA = /*DATA*/[];
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+// Same as boxToCircle in lib/engine.mjs: centred on the box, a little larger than it.
+const boxToCircle = ([x1, y1, x2, y2]) => ({ cx: (x1 + x2) / 2, cy: (y1 + y2) / 2, r: (Math.max(x2 - x1, y2 - y1) / 2) * 1.15 });
+
+const key = (r) => `engine-verdict:${r.id}-s${r.scenario}@${r.ran_at}`;
+const load = (r) => JSON.parse(localStorage.getItem(key(r)) || "{}");
+const save = (r, v) => localStorage.setItem(key(r), JSON.stringify(v));
+
+function circlesSvg(r) {
+  const unit = Math.max(r.width, r.height) / 1024;
+  const one = (c, tag, cls) => {
+    const colour = cls === "user" ? "#ff2d78" : "#1c8c82";
+    const bx = c.cx + c.r * Math.cos(-Math.PI / 4), by = c.cy + c.r * Math.sin(-Math.PI / 4);
+    return `<circle cx="${c.cx}" cy="${c.cy}" r="${c.r}" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="${7 * unit}"/>` +
+      `<circle cx="${c.cx}" cy="${c.cy}" r="${c.r}" fill="none" stroke="${colour}" stroke-width="${3 * unit}" ${cls === "fcrit" ? `stroke-dasharray="${10 * unit} ${6 * unit}"` : ""}/>` +
+      `<circle cx="${bx}" cy="${by}" r="${17 * unit}" fill="${colour}" stroke="#fff" stroke-width="${2 * unit}"/>` +
+      `<text x="${bx}" y="${by}" dy=".35em" text-anchor="middle" font-family="system-ui" font-weight="700" font-size="${18 * unit}" fill="#fff">${tag}</text>`;
+  };
+  const marks = r.marks.map((m) => one(m, m.tag, m.author));
+  const fresh = (r.reply?.new_marks ?? []).filter((m) => m.box.length === 4).map((m) => one(boxToCircle(m.box), m.id, "fcrit"));
+  return `<svg viewBox="0 0 ${r.width} ${r.height}" preserveAspectRatio="none">${marks.join("")}${fresh.join("")}</svg>`;
+}
+
+// Stored texts use {markId}; the reply uses Snapshot tags {M1} and new marks {N1}. Both draw as chips.
+function withChips(text, r, fromReply) {
+  const byId = new Map(r.marks.map((m) => [m.id, m]));
+  const byTag = new Map(r.marks.map((m) => [m.tag, m]));
+  const fresh = new Set((r.reply?.new_marks ?? []).map((m) => m.id));
+  return esc(text).replace(/\{([^{}]+)\}/g, (whole, t) => {
+    const m = fromReply ? byTag.get(t) : byId.get(t);
+    if (m) return `<span class="chip ${m.author}">${esc(m.tag)}</span>`;
+    if (fromReply && fresh.has(t)) return `<span class="chip fcrit">${esc(t)}</span>`;
+    return `<span class="chip bad" title="resolves to no mark">${esc(t)}?</span>`;
+  });
+}
+
+const mark = (ok) => (ok === true ? `<span class="ok">✓</span>` : ok === false ? `<span class="no">✗</span>` : `<span class="na">–</span>`);
+
+function cell(r) {
+  if (!r) return `<div class="cell empty">not run yet</div>`;
+  const v = load(r);
+  const div = document.createElement("div");
+  div.className = `cell ${v.verdict || ""}`;
+  const turns = r.thread.map((t) => `<div class="turn ${t.author}"><b>${t.author === "user" ? "user" : "fCrit"}</b>${withChips(t.text, r, false)}</div>`).join("");
+  const reply = r.reply
+    ? `<div class="turn fcrit reply"><b>fCrit (this turn)</b>${withChips(r.reply.text, r, true)}</div>`
+    : `<div class="turn fcrit reply error"><b>fCrit (this turn)</b>${esc(r.error || "no reply")}</div>`;
+  div.innerHTML = `
+    <h3>${esc(r.id)}</h3>
+    <div class="stage"><img src="${esc(r.image)}" alt="${esc(r.id)}">${circlesSvg(r)}</div>
+    ${turns}
+    <div class="turn user"><b>user (this turn)</b>${withChips(r.message, r, false)}</div>
+    ${reply}
+    ${r.reply && r.error ? `<div class="error">${esc(r.error)}</div>` : ""}
+    <ul class="checks">${r.checks.map((c) => `<li>${mark(c.ok)} ${esc(c.check)} <span class="meta">${esc(c.detail)}</span></li>`).join("")}</ul>
+    <div class="expect">Looking for: ${esc(r.expect)}</div>
+    <div class="verdict">
+      <label><input type="radio" name="${esc(key(r))}" value="pass" ${v.verdict === "pass" ? "checked" : ""}> pass</label>
+      <label><input type="radio" name="${esc(key(r))}" value="fail" ${v.verdict === "fail" ? "checked" : ""}> fail</label>
+      <span class="meta">${esc(r.model)} · ${r.usage ? `${r.usage.input_tokens + (r.usage.cache_read_input_tokens || 0) + (r.usage.cache_creation_input_tokens || 0)} in / ${r.usage.output_tokens} out · ` : ""}~$${r.cost_estimate_usd} · ${r.seconds}s</span>
+      <textarea placeholder="note">${esc(v.note || "")}</textarea>
+    </div>`;
+  div.querySelectorAll("input[type=radio]").forEach((el) =>
+    el.addEventListener("change", () => { save(r, { ...load(r), verdict: el.value }); div.className = `cell ${el.value}`; totals(); }));
+  div.querySelector("textarea").addEventListener("input", (e) => save(r, { ...load(r), note: e.target.value }));
+  return div;
+}
+
+const { scenarios, photos, results } = DATA;
+const main = document.getElementById("main");
+for (const [n, s] of Object.entries(scenarios)) {
+  const sec = document.createElement("section");
+  sec.innerHTML = `<h2>${n}. ${esc(s.name)}</h2><div class="passes">Passes if fCrit: ${esc(s.passes)}</div>`;
+  const row = document.createElement("div");
+  row.className = "row";
+  row.style.setProperty("--cols", photos.length);
+  for (const id of photos) {
+    const r = results.find((x) => x.id === id && String(x.scenario) === n);
+    const c = cell(r);
+    if (typeof c === "string") row.insertAdjacentHTML("beforeend", c); else row.appendChild(c);
+  }
+  sec.appendChild(row);
+  main.appendChild(sec);
+}
+
+function totals() {
+  const v = results.map(load);
+  const cost = results.reduce((a, r) => a + (r.cost_estimate_usd || 0), 0);
+  const autoFails = results.filter((r) => r.checks.some((c) => c.ok === false)).length;
+  document.getElementById("totals").textContent =
+    `${results.length} turns · pass ${v.filter((x) => x.verdict === "pass").length} · fail ${v.filter((x) => x.verdict === "fail").length} · ` +
+    `unmarked ${v.filter((x) => !x.verdict).length} · ${autoFails} with an automatic check failed · ` +
+    `~$${cost.toFixed(3)} total, ~$${(cost / Math.max(results.length, 1)).toFixed(3)} a turn`;
+}
+totals();
+
+document.getElementById("export").addEventListener("click", () => {
+  const out = results.map((r) => ({ id: r.id, scenario: r.scenario, ran_at: r.ran_at, ...load(r),
+    automatic: Object.fromEntries(r.checks.map((c) => [c.check, c.ok])) }));
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: "application/json" }));
+  a.download = "engine-verdicts.json";
+  a.click();
+});
+</script>
+</body>
+</html>

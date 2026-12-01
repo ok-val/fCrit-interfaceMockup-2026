@@ -29,6 +29,19 @@ Anchoring (ADR 0004): the same scenario on very different photos produces wordin
 
 More scenarios will be added as testing finds new failures.
 
+**Runner: `scripts/engine-scenarios.mjs`** (`npm run scenarios`), with the engine in `lib/engine.mjs` and the checks in `lib/turn-checks.mjs`. Photos: chair-0004 (wood and leather side chair), chair-0020 (folding tube armchair), poster-0001, painting-0001. Each scenario's circles and messages for each photo are in `test-images/engine-scenarios/scenarios.json` (local). Scenario 6 has no user marks: its new-mark check is left to the owner. The review page (`test-images/engine-scenarios/out/review.html`) puts each scenario's four photos side by side for the anchoring check.
+
+How the checks work, and their limits:
+
+- *One question* counts runs of `?`. The instructions ask for exactly one question per turn, an Answer turn included. The glossary says "at most one", so the owner should settle which rule holds.
+- *New marks follow the user*: a new mark passes if its box is within a tenth of the photo's long edge of a circle the user made, or if it shares a sentence with one of the user's tags.
+- *No style labels* matches a fixed list of styles, movements and makers. It fails on any mention, including the user's own label repeated back: the instructions say not to repeat it. poster-0001's lettering spells a movement's name, so a turn that quotes the lettering will fail this check, and the owner judges it.
+- *Vocabulary in knowledge base* fails on known critique terms that are not in the knowledge base ("focal point", "golden ratio"…), and lists the knowledge-base terms the turn used. It cannot catch every outside term.
+
+**Expected cost (2026-12-01, `--estimate`): $0.65 to $1.36 for 32 turns.** About 12.4k input tokens a turn, 11.4k of them a cached prefix per photo (instructions 2.2k, knowledge base 7.8k, photo and Anatomy). Output is assumed to be 400 to 1,500 tokens a turn.
+
+**Knowledge base size:** 7,799 tokens on the real tokenizer, above the "about 5k" in ADR 0001. The recall test should run at this size.
+
 ## Recall test (ADR 0001)
 
 Whether the model uses entries from anywhere in the knowledge base, not just its start and end, when the whole of it is in the prompt. Runs once the larger API credit is available; ADR 0001 is accepted when it passes.

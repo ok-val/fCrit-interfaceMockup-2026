@@ -19,7 +19,7 @@ The instructions state rules in plain words with no sample dialogue (ADR 0004): 
 - [x] The same scenario on different photos can be compared side by side (the anchoring check).
 - [x] Expected cost is stated and approved before any paid run (estimate $0.80–1.20 for 32 turns); the actual cost per turn is reported.
 - [x] Results that change the test plan or the instructions are recorded.
-- [ ] After the question and style label rules are settled: scenario 9 (Compare) added, and all 36 turns re-run (cost approved first) and reviewed by the owner.
+- [x] After the question and style label rules are settled: scenario 9 (Compare) added, and all 36 turns re-run (cost approved first) and reviewed by the owner.
 
 ## Comments
 
@@ -58,4 +58,6 @@ The knowledge base size question (7,799 tokens, not about 5k) moves to 04.
 Changed: the instructions in `lib/engine.mjs`; the checks in `lib/turn-checks.mjs` ("at most one question"; a style label passes when the user wrote it, goes to the owner on an Artefact with lettering, and fails otherwise), tested; scenarios 4 to 6 and 9 in the runner and `docs/test-plan.md`. Next: the re-run of all 36 turns, about **$0.50 to $0.65**, awaiting the owner's approval (`npm run scenarios -- --all --force`).
 
 **2026-12-01 (agent):** Owner approved; ran `npm run scenarios -- --all --force`. 36 turns, **$0.515 actual** (about $0.014 a turn). 34 of 36 passed every automatic check; poster-0001:7 and painting-0001:7 failed "at most one question" (a "Where…?" followed by "Could you circle it?"). Answer turns now stop without a question, style label turns quote the user's label, and stuck turns end in one question tied to the user's word. Results and the turns to look at are in `docs/test-plan.md`. The main one is scenario 9: on all four photos fCrit Grounds on the one mark instead of Comparing, which may mean the scenario tests the wrong move. Review page: `test-images/engine-scenarios/out/review.html`. Still open: the owner's pass or fail per turn (last box).
+
+**2026-12-02 (agent):** Owner review of the second run done: **36 of 36 turns passed** (`test-images/engine-scenarios/out/engine-verdicts.json`, local). On poster-0001:7 and painting-0001:7, which the check had failed for asking two questions, the owner's notes say: "one questioning intention split into two steps, appropriate if anything". That refined the rule in `GLOSSARY.md` (Move): a turn carries at most one *questioning intention*, which may take more than one question when each is a step toward the same thing; questions with different intentions are what to avoid. The instructions say so, and the check (now "one questioning intention") passes one question or none and leaves more to the owner, tested. No re-run: the owner already passed the two turns this concerns. Scenario 9's Ground moves also passed. All boxes are ticked; 05 is unblocked.
 

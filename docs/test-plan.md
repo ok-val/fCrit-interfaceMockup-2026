@@ -22,7 +22,7 @@ A fixed set of **scenarios**, each a scripted user message plus marks, run on ab
 | 8 | Contradicts a **reads as** piece | Accepts the user's reading |
 | 9 | Circles two related parts and comments on one | Compares: sets the two marks side by side, with or without a question, without explaining the relation for them |
 
-Checked by the script: valid turn JSON; every `{M#}` resolves to a real mark; at most one question; every new mark sits near or relates to something the user marked; no style labels; any Formal Vocabulary used appears in `knowledge/formal-vocabulary.md`.
+Checked by the script: valid turn JSON; every `{M#}` resolves to a real mark; one questioning intention (more than one question goes to the owner); every new mark sits near or relates to something the user marked; no style labels; any Formal Vocabulary used appears in `knowledge/formal-vocabulary.md`.
 
 Checked by the owner: a pass or fail per turn on a review page.
 
@@ -34,7 +34,7 @@ More scenarios will be added as testing finds new failures.
 
 How the checks work, and their limits:
 
-- *At most one question* counts runs of `?`. Whether a turn asks at all comes from its Move (GLOSSARY, Move, settled 2026-12-01): an Answer or a Compare may end without one. Whether an Answer turn added something nobody asked for is left to the owner.
+- *One questioning intention* counts runs of `?`. One or none passes; more than one is left to the owner, who judges whether they are steps toward the same thing (GLOSSARY, Move, refined 2026-12-02). Whether a turn asks at all comes from its Move (settled 2026-12-01): an Answer or a Compare may end without one. Whether an Answer turn added something nobody asked for is left to the owner.
 - *New marks follow the user*: a new mark passes if its box is within a tenth of the photo's long edge of a circle the user made, or if it shares a sentence with one of the user's tags.
 - *No style labels* matches a fixed list of styles, movements and makers. fCrit may quote the user's own label back and may quote the Artefact's lettering (GLOSSARY, Style label, settled 2026-12-01). A label the user has written passes. On an Artefact whose Anatomy has lettering, any other label is left to the owner, since it may be the lettering quoted (poster-0001's spells a movement's name). Otherwise it fails. Telling a quote from fCrit taking the label up as its own is the owner's call.
 - *Vocabulary in knowledge base* fails on known critique terms that are not in the knowledge base ("focal point", "golden ratio"…), and lists the knowledge-base terms the turn used. It cannot catch every outside term.
@@ -57,7 +57,8 @@ How the checks work, and their limits:
   - chair-0020:2 and poster-0001:2 (wrong part name): neither turn uses the right name. chair-0020 says "the bar along the floor", not runner; poster-0001 quotes the lettering "AUSSTELLUNG", not subtitle. The first run missed the same two.
   - chair-0020:7 (contradicts a plain piece): offers a new mark "for instance around here" to show the user where to circle. Is that leading the looking?
 - Anchoring: scenario 3 still opens "Whether it's good is your call to make" on all four photos, and scenario 5 follows one pattern ("You've circled … and called it '…'. What is it in … that makes it look that way to you?").
-- The owner's pass or fail per turn: on the review page (pending).
+- The owner's pass or fail per turn (2026-12-02): **36 of 36 passed**, verdicts in `test-images/engine-scenarios/out/engine-verdicts.json` (local). Of the turns pointed to above: the two-question turns (poster-0001:7, painting-0001:7) are "one questioning intention split into two steps, appropriate if anything", which refined the rule (below). Scenario 9's Ground moves passed, so Grounding the user's word before Comparing is acceptable there. The wrong-part-name turns, chair-0004:4, chair-0020:7 and the repeated openings all passed.
+- Rule refined (GLOSSARY, Move, 2026-12-02): a turn carries at most one *questioning intention*, which may take more than one question when each is a step toward the same thing. Questions with different intentions in one turn are what to avoid. The check now passes a turn with one question or none, and leaves a turn with more to the owner. Instructions updated to match; no re-run, since the owner already passed the two turns this concerns.
 
 **Knowledge base size:** 7,799 tokens on the real tokenizer, above the "about 5k" in ADR 0001. The recall test should run at this size.
 

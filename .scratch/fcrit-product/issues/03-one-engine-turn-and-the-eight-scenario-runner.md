@@ -19,6 +19,7 @@ The instructions state rules in plain words with no sample dialogue (ADR 0004): 
 - [x] The same scenario on different photos can be compared side by side (the anchoring check).
 - [x] Expected cost is stated and approved before any paid run (estimate $0.80–1.20 for 32 turns); the actual cost per turn is reported.
 - [x] Results that change the test plan or the instructions are recorded.
+- [ ] After the question and style label rules are settled: scenario 9 (Compare) added, and all 36 turns re-run (cost approved first) and reviewed by the owner.
 
 ## Comments
 
@@ -41,9 +42,17 @@ The instructions state rules in plain words with no sample dialogue (ADR 0004): 
 - The repeated openings across photos (scenario 3 "Whether it's good is your call…", scenario 6 "That's fine/fair…", "You've circled…") passed too, so they do not fail the anchoring check for now.
 - No change to the instructions follows from the review, so the last box is ticked. `docs/open-questions.md` is removed; open questions live in ticket comments.
 
-Two rule questions from the first comment are still open for the owner. Neither blocks 05:
+Two rule questions from the first comment are still open for the owner. Neither blocks 05 (both settled below, 2026-12-01):
 
 - One question per turn: *exactly* (instructions, check, test plan) or *at most* (glossary, Move)? Today every turn ends with a question, an Answer turn included.
 - Never repeat the user's style label, even when quoting lettering in the Artefact (poster-0001 reads "BAUHAUS")? The glossary only asks fCrit to ask what in the form makes it look that way.
 
 The knowledge base size question (7,799 tokens, not about 5k) moves to 04.
+
+**2026-12-01 (agent):** Both rule questions settled with the owner, in `GLOSSARY.md`:
+
+- **Questions:** a turn asks at most one question, and whether it asks comes from its Move, never from a quota. Ground, Locate, Extend and Reframe end in exactly one. Answer answers and stops, unless the answer opens something the user is already looking at, and adds nothing unasked (chair-0004:4 padded itself with an observation and a stock question). Compare may leave the user to look. The stuck observation always ends in one question tied to the user's word. Why: a question on every turn reads as an interrogation, and forced questions come out tepid.
+- **Style labels:** fCrit may quote the user's own label back to unpack it ("what here makes it look Scandinavian to you?") and may quote lettering in the Artefact; it never asserts, builds on or volunteers a label.
+- **Scenario 9** added: the user circles two related parts and comments on one; passes if fCrit Compares, with or without a question, without explaining the relation. Circles on all four photos checked by eye on rendered Snapshots.
+
+Changed: the instructions in `lib/engine.mjs`; the checks in `lib/turn-checks.mjs` ("at most one question"; a style label passes when the user wrote it, goes to the owner on an Artefact with lettering, and fails otherwise), tested; scenarios 4 to 6 and 9 in the runner and `docs/test-plan.md`. Next: the re-run of all 36 turns, about **$0.50 to $0.65**, awaiting the owner's approval (`npm run scenarios -- --all --force`).

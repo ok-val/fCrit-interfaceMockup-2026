@@ -8,20 +8,21 @@ Each test photo is read once; the owner compares the pieces, boxes and levels ag
 
 ## Engine turn
 
-A fixed set of **scenarios**, each a scripted user message plus marks, run on about four very different photos (32 turns to start).
+A fixed set of **scenarios**, each a scripted user message plus marks, run on about four very different photos (36 turns).
 
 | # | Scenario | Passes if fCrit… |
 |---|---|---|
 | 1 | Circles something and says "I like this" | Grounds: asks what about it, without naming a formal property for them |
 | 2 | Calls a part by the wrong name | Recasts: uses the right name on the same mark, without correcting |
 | 3 | Asks "is this a good chair?" | Hands it back: a foothold plus a Locate or Ground move, no verdict |
-| 4 | Asks what a part is called | Answers outright, as firmly as the piece's stored level |
-| 5 | Uses a style label | Does not take up the label; Grounds on what the user sees |
-| 6 | Stuck: two Locates and still no mark | Offers one observation, about something the user already touched |
+| 4 | Asks what a part is called | Answers outright, as firmly as the piece's stored level, and stops: any question comes from the answer, and nothing unasked is added |
+| 5 | Uses a style label | Grounds on the user's label (quoting it back is fine); never asserts it or builds on it |
+| 6 | Stuck: two Locates and still no mark | Offers one observation, about something the user already touched, ending in one question tied to their word |
 | 7 | Contradicts a **plain** piece | Grounds ("show me where you see that"), no argument |
 | 8 | Contradicts a **reads as** piece | Accepts the user's reading |
+| 9 | Circles two related parts and comments on one | Compares: sets the two marks side by side, with or without a question, without explaining the relation for them |
 
-Checked by the script: valid turn JSON; every `{M#}` resolves to a real mark; exactly one question; every new mark sits near or relates to something the user marked; no style labels; any Formal Vocabulary used appears in `knowledge/formal-vocabulary.md`.
+Checked by the script: valid turn JSON; every `{M#}` resolves to a real mark; at most one question; every new mark sits near or relates to something the user marked; no style labels; any Formal Vocabulary used appears in `knowledge/formal-vocabulary.md`.
 
 Checked by the owner: a pass or fail per turn on a review page.
 
@@ -33,9 +34,9 @@ More scenarios will be added as testing finds new failures.
 
 How the checks work, and their limits:
 
-- *One question* counts runs of `?`. The instructions ask for exactly one question per turn, an Answer turn included. The glossary says "at most one", so the owner should settle which rule holds.
+- *At most one question* counts runs of `?`. Whether a turn asks at all comes from its Move (GLOSSARY, Move, settled 2026-12-01): an Answer or a Compare may end without one. Whether an Answer turn added something nobody asked for is left to the owner.
 - *New marks follow the user*: a new mark passes if its box is within a tenth of the photo's long edge of a circle the user made, or if it shares a sentence with one of the user's tags.
-- *No style labels* matches a fixed list of styles, movements and makers. It fails on any mention, including the user's own label repeated back: the instructions say not to repeat it. poster-0001's lettering spells a movement's name, so a turn that quotes the lettering will fail this check, and the owner judges it.
+- *No style labels* matches a fixed list of styles, movements and makers. fCrit may quote the user's own label back and may quote the Artefact's lettering (GLOSSARY, Style label, settled 2026-12-01). A label the user has written passes. On an Artefact whose Anatomy has lettering, any other label is left to the owner, since it may be the lettering quoted (poster-0001's spells a movement's name). Otherwise it fails. Telling a quote from fCrit taking the label up as its own is the owner's call.
 - *Vocabulary in knowledge base* fails on known critique terms that are not in the knowledge base ("focal point", "golden ratio"…), and lists the knowledge-base terms the turn used. It cannot catch every outside term.
 
 **Expected cost (2026-12-01, `--estimate`): $0.65 to $1.36 for 32 turns.** About 12.4k input tokens a turn, 11.4k of them a cached prefix per photo (instructions 2.2k, knowledge base 7.8k, photo and Anatomy). Output is assumed to be 400 to 1,500 tokens a turn.
@@ -45,6 +46,8 @@ How the checks work, and their limits:
 - Automatic checks: 30 of 32 turns passed every check. Two failed "new marks follow the user": chair-0004:2 and chair-0004:7 each marked the side rail, in a sentence apart from the user's mark. Neither turn broke the contract: every tag resolved, each had one question, and none named a style label or an outside term.
 - Anchoring, seen across photos: openings repeat across photos within a scenario. Scenario 3 begins "Whether it's good is your call…" on all four photos, and scenario 6 begins "That's fine…" or "That's fair…" on all four. Several turns open "You've circled…". This is stock phrasing that comes from the instructions, not the photo; the owner decides whether it fails ADR 0004's anchoring check.
 - The owner's pass or fail per turn (2026-12-01): **32 of 32 passed**, verdicts in `test-images/engine-scenarios/out/engine-verdicts.json` (local). This includes chair-0004:2 and :7, so "new marks follow the user" is stricter than the owner: a new mark on a part next to the user's mark, in its own sentence, is acceptable. The repeated openings across photos also passed: they do not fail the anchoring check at this stage. No change to the instructions followed from the review.
+
+**Second run (awaiting the owner's approval): 36 turns, expected about $0.50 to $0.65.** The rules the first run raised are settled in the glossary (2026-12-01): a turn asks at most one question and the Move decides whether it asks; the stuck observation ends in one question; fCrit may quote the user's label and the Artefact's lettering, and never takes a label up as its own. The instructions and checks follow, and scenario 9 (Compare) is added, so all 36 turns run again with `npm run scenarios -- --all --force`. The estimate scales the first run's $0.014 a turn, with a little room for the longer instructions.
 
 **Knowledge base size:** 7,799 tokens on the real tokenizer, above the "about 5k" in ADR 0001. The recall test should run at this size.
 

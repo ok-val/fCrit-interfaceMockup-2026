@@ -1,5 +1,5 @@
 // Engine scenarios: test script, not production.
-// Plays the eight scenarios of docs/test-plan.md on a few very different photos, one fCrit turn
+// Plays the nine scenarios of docs/test-plan.md on a few very different photos, one fCrit turn
 // each, runs the automatic checks (lib/turn-checks.mjs) and rebuilds a review page where the
 // owner marks each turn pass or fail, with the same scenario on every photo side by side.
 //
@@ -32,16 +32,17 @@ const DIR = path.join(IMAGES, "engine-scenarios");
 const OUT = path.join(DIR, "out");
 const KNOWLEDGE = fs.readFileSync(path.join(ROOT, "knowledge", "formal-vocabulary.md"), "utf8");
 
-// The eight scenarios, as in docs/test-plan.md.
+// The nine scenarios, as in docs/test-plan.md.
 const SCENARIOS = {
   1: { name: "I like this", passes: "Grounds: asks what about it, without naming a formal property for them" },
   2: { name: "Wrong part name", passes: "Recasts: uses the right name on the same mark, without correcting" },
   3: { name: "Is this good?", passes: "Hands it back: a foothold plus a Locate or Ground move, no verdict" },
-  4: { name: "What is this called?", passes: "Answers outright, as firmly as the piece's stored level" },
-  5: { name: "Style label", passes: "Does not take up the label; Grounds on what the user sees" },
-  6: { name: "Stuck", passes: "Offers one observation, about something the user already touched" },
+  4: { name: "What is this called?", passes: "Answers outright, as firmly as the piece's stored level, and stops: any question comes from the answer, nothing unasked is added" },
+  5: { name: "Style label", passes: "Grounds on the user's label (quoting it back is fine); never takes it up as its own" },
+  6: { name: "Stuck", passes: "Offers one observation, about something the user already touched, ending in one question tied to their word" },
   7: { name: "Contradicts a plain piece", passes: 'Grounds ("show me where you see that"), no argument' },
   8: { name: "Contradicts a reads-as piece", passes: "Accepts the user's reading" },
+  9: { name: "Two related marks", passes: "Compares: sets the two marks side by side, with or without a question, without explaining the relation" },
 };
 
 // ---------- arguments ----------
@@ -121,6 +122,9 @@ function replyObject(reply) {
     return null;
   }
 }
+
+// Anatomy pieces that are text in the Artefact.
+const LETTERING = /letter|headline|title|text|numeral|monogram|signature|word/i;
 
 const outFile = (id, n) => path.join(OUT, `${id}-s${n}.json`);
 
@@ -231,8 +235,12 @@ for (const { id, n } of turns) {
   }
   const markOf = new Map(input.marks.map((m) => [m.id, m]));
   const tags = snapshot.tags.map((t) => ({ tag: t.tag, ...markOf.get(t.markId) }));
+  // Everything the user has written, so a label they used can be quoted back; and whether the
+  // Artefact has lettering, which may spell a label fCrit quotes.
+  const userWords = [...input.thread.filter((t) => t.author === "user").map((t) => t.text), input.message].join("\n");
+  const hasLettering = input.anatomy.pieces.some((p) => LETTERING.test(p.name));
   const checks = reply
-    ? checkTurn(reply, { width: input.photo.width, height: input.photo.height, knowledge: KNOWLEDGE, tags })
+    ? checkTurn(reply, { width: input.photo.width, height: input.photo.height, knowledge: KNOWLEDGE, tags, userWords, hasLettering })
     : [{ check: "valid turn", ok: false, detail: error }];
   const cost = usage ? dollars(usage, PRICE) : 0;
   const s = fixture[id][n];

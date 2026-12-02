@@ -97,6 +97,10 @@ h6 {
     --lightsalmon: #f7dcc1;
     --orange: #DA7F51;
 
+    /* Circle colours show who made the mark (matches the Canvas Snapshot's pink) */
+    --mark-user: #e0306f;
+    --mark-fcrit: #0f7f86;
+
     font-size: 12px;
     font-family: 'Inter', Helvetica, sans-serif;
     background-color: var(--root-bg-color);
@@ -580,20 +584,6 @@ button {
     cursor: pointer;
 }
 
-.freehand-drawing #freehand-canvas {
-    cursor: crosshair;
-}
-
-#freehand-canvas {
-    z-index: 1;
-    opacity: 50%;
-    mix-blend-mode: multiply;
-    pointer-events: none;
-}
-
-.viewport.armed #freehand-canvas {
-    pointer-events: auto;
-}
 
 /* Insight window config */
 
@@ -633,14 +623,143 @@ button {
     transform: translate(0px, 0px);
 }
 
-.world img {
+/* The Artefact: the photo with its circles on top, in the photo's own pixel frame (viewBox) */
+
+.artefact {
+    position: absolute;
+}
+
+.artefact[hidden] {
+    display: none;
+}
+
+.artefact img,
+.artefact svg {
     position: absolute;
     inset: 0;
-    top: 760px;
-    left: 920px;
-    scale: 0.6;
-    opacity: 0.7;
-    /* filter: contrast(1.2); */
+    width: 100%;
+    height: 100%;
+    max-width: none;
+}
+
+.artefact svg {
+    overflow: visible;
+    pointer-events: none;
+}
+
+.viewport.armed .artefact svg {
+    pointer-events: all;
+    cursor: crosshair;
+}
+
+.mark circle {
+    fill: none;
+    vector-effect: non-scaling-stroke;
+}
+
+.mark--halo {
+    stroke: #ffffff;
+    stroke-opacity: 0.7;
+    stroke-width: 9px;
+    filter: blur(1.5px);
+}
+
+.mark--line {
+    stroke: var(--mark-color);
+    stroke-width: 3px;
+}
+
+.mark--hit {
+    stroke: transparent;
+    stroke-width: 18px;
+    pointer-events: stroke;
+    cursor: grab;
+}
+
+.mark--user {
+    --mark-color: var(--mark-user);
+}
+
+.mark--fcrit {
+    --mark-color: var(--mark-fcrit);
+}
+
+.mark--fcrit .mark--line {
+    stroke-dasharray: 8 5;
+}
+
+/* Drawn but not yet sent in a message */
+.mark.is-draft .mark--line {
+    stroke-opacity: 0.6;
+}
+
+.mark.is-hot .mark--line {
+    stroke-width: 5px;
+}
+
+.mark.is-hot .mark--halo {
+    stroke-opacity: 1;
+}
+
+.mark--trail {
+    fill: none;
+    stroke: var(--mark-user);
+    stroke-opacity: 0.5;
+    stroke-width: 4px;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+}
+
+/* Upload and status, over the canvas */
+
+#insight--conversation {
+    position: relative;
+}
+
+.upload-panel {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: calc(100% - 24px);
+    pointer-events: none;
+}
+
+.upload-panel--button {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px 10px 2px 4px;
+    background-color: white;
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius);
+    cursor: pointer;
+    user-select: none;
+    pointer-events: auto;
+    white-space: nowrap;
+}
+
+.upload-panel--button:hover {
+    background-color: var(--btn-hover-color);
+}
+
+#status {
+    font-size: 0.9em;
+    color: #6a655f;
+    background-color: rgba(255, 255, 255, 0.85);
+    padding: 2px 8px;
+    border-radius: var(--border-radius);
+}
+
+#status:empty {
+    display: none;
+}
+
+#status.is-error {
+    color: #b3261e;
 }
 
 /* canvas grid config */
@@ -651,47 +770,62 @@ canvas {
     z-index: -1;
 }
 
-/* Inline chip token inserted into the compose box */
+/* A circle inline in a message, where its author put it */
 
-.chip {
-    /* position: relative; */
+.inline-mark {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    padding: 1px 8px;
+    justify-content: center;
+    padding: 0 6px;
+    margin: 0 1px;
     border-radius: 10px;
-    font-weight: 500;
+    font-weight: 600;
     user-select: none;
-    cursor: default;
-
-    background-color: var(--main-fill);
-    border: 1px solid var(--border-color);
+    cursor: grab;
+    color: var(--mark-color);
+    background-color: white;
+    border: 1.5px solid var(--mark-color);
+    touch-action: none;
 }
 
-.chip::before {
-    content: '●';
-    font-size: 1em;
+.inline-mark--user {
+    --mark-color: var(--mark-user);
 }
 
-.chip--sunshine {
-    --main-fill: var(--sunshine);
+.inline-mark--fcrit {
+    --mark-color: var(--mark-fcrit);
+    border-style: dashed;
 }
 
-.chip--lightgreen {
-    --main-fill: var(--lightgreen);
+.drag-ghost.inline-mark {
+    border-width: 2px;
+    background-color: #f1f1f1;
 }
 
-.chip--lavender {
-    --main-fill: var(--lavender);
+.drag-ghost.inline-mark.is-over-input {
+    background-color: white;
+    transform: rotate(0deg) scale(1.15);
 }
 
-.chip--lightsalmon {
-    --main-fill: var(--lightsalmon);
+/* Turns that are not words from either author */
+
+.turn--pending {
+    color: #9b9b9b;
+    font-style: italic;
 }
 
-.chip--orange {
-    --main-fill: var(--orange);
-    color: whitesmoke;
+.turn--error {
+    align-self: stretch;
+    color: #b3261e;
+    background-color: #fdecea;
+    border: 1px solid #f3b8b2;
+    border-radius: var(--border-radius);
+}
+
+.turn--error ul {
+    margin-top: 4px;
+    padding-left: 1.2em;
+    font-size: 0.9em;
 }
 
 /* canvas annotation settings */

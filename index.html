@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>fCrit-interfaceMockup-2026</title>
+    <title>fCrit</title>
     <link rel="stylesheet" href="style.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -18,6 +18,7 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" />
 
     <script type="module" src="script.js"></script>
+    <script type="module" src="conversation.js"></script>
     <script type="module" src="script-tutorial.js"></script>
 </head>
 
@@ -75,83 +76,18 @@
                 </div>
             </menu>
             <section aria-label="Chat thread" id="window--chat-thread">
-                <ol id="chat-thread">
-                    <li class="turn--user">Hi! I like this design.</li>
-                    <li class="turn--ai">What specifically attracts you to this chair design? I notice it has those
-                        beautifully bent wood elements that create a continuous flowing line from the backrest to the
-                        armrests.</li>
-                    <li class="turn--user">I’m drawn to how <mark class="highlight highlight--sunshine">noodle-y</mark>
-                        it looks. It’s playful yet elegant!</li>
-                    <li class="turn--ai">I love your description of it as “noodle-y”! The way the wood <mark
-                            class="highlight highlight--sunshine">bends and flows</mark>
-                        without interruption creates that playful character you’ve noticed, while still maintaining an
-                        elegant presence. Do you think it's the <mark class="highlight highlight--lightgreen">smoothness
-                            of the curves</mark> or the <mark class="highlight highlight--lightgreen">rhythmic
-                            repetition</mark> of
-                        the lines that gives it that playful quality?</li>
-                    <li class="turn--user">I think it’s in the way the <mark
-                            class="highlight highlight--lavender">curved lines traverse across different parts of
-                            the chair, tying it together to create a story</mark>. What do you think about this linear
-                        narrative?
-                    </li>
-                    <li class="turn--ai">That’s very perceptive! Those curved lines do more than just connect physical
-                        elements—they create a visual journey through the chair's form. It's almost as if the designer
-                        wanted us to experience the chair as a <mark class="highlight highlight--lightsalmon">single
-                            gesture</mark> rather than separate parts. Do you feel
-                        this narrative quality makes the chair more inviting or more sculptural?</li>
-                    <li class="turn--user">This narrative definitely invites closer inspection. There's something else
-                        about the nature of curve that feels amiable. I can't quite find the right word.</li>
-                    <li class="turn--ai">There's a certain warmth and hospitality in organic curves. Perhaps what you’re
-                        sensing might be described as “<mark class="highlight highlight--orange">haptic
-                            invitation</mark>”—the way these gentle curves seem to welcome
-                        touch and interaction. The curves have a natural ergonomic quality that resonates with our
-                        bodies and movement patterns, creating an immediate sense of comfort even before physical
-                        contact.</li>
-                </ol>
+                <ol id="chat-thread"></ol>
             </section>
             <form action="" id="window--chat-input">
-                <menu class="color-picker" id="freehand-picker" hidden>
-                    <h5>Mark a feature on the artefact</h5>
-                    <div class="color-picker--swatch" data-color="sunshine">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16"
-                            fill="#ffffc7">
-                            <rect x="1" y="1" width="20" height="20" rx="4" stroke="#cbcbcb" />
-                        </svg>Sunshine
-                    </div>
-                    <div class="color-picker--swatch" data-color="lightgreen">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16"
-                            fill="#a5d5ac">
-                            <rect x="1" y="1" width="20" height="20" rx="4" stroke="#cbcbcb" />
-                        </svg>Light green
-                    </div>
-                    <div class="color-picker--swatch" data-color="lavender">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16"
-                            fill="#c4bbfc">
-                            <rect x="1" y="1" width="20" height="20" rx="4" stroke="#cbcbcb" />
-                        </svg>Lavender
-                    </div>
-                    <div class="color-picker--swatch" data-color="lightsalmon">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16"
-                            fill="#f2ba86">
-                            <rect x="1" y="1" width="20" height="20" rx="4" stroke="#cbcbcb" />
-                        </svg>Salmon
-                    </div>
-                    <div class="color-picker--swatch" data-color="orange">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16"
-                            fill="#DA7F51">
-                            <rect x="1" y="1" width="20" height="20" rx="4" stroke="#cbcbcb" />
-                        </svg>Tomato
-                    </div>
-                </menu>
 
-                <div id="chat-input" contenteditable="true" data-placeholder="What can you see?"></div>
+                <div id="chat-input" contenteditable="true" data-placeholder="Upload a photo of an Artefact to start."></div>
 
                 <div class="input-toolbar">
                     <div id="freehand-toggle" class="buttons" aria-pressed="false">
                         <span class="material-symbols-outlined">
                             brush
                         </span>
-                        <span class="tooltip--text">Mark on artefact</span>
+                        <span class="tooltip--text">Circle a place on the Artefact</span>
                     </div>
                 </div>
             </form>
@@ -161,32 +97,20 @@
             <figure class="viewport">
                 <div class="world">
                     <canvas id="gridCanvas" width="2000" height="2000"></canvas>
-                    <canvas id="freehand-canvas" width="2000" height="2000"></canvas>
-                    <img src="./img/furnitureImage-bw.jpg" draggable="false" alt="Chair">
-                    <!-- <svg class="world--grid"></svg> -->
-                    <div class="annotation annotation--sunshine" style="left: 1080px; top: 970px;">
-                        bends and flows
-                    </div>
-                    <div class="annotation annotation--sunshine" style="left: 1360px; top: 950px;">
-                        noodle-y
-                    </div>
-                    <div class="annotation annotation--lightgreen" style="left: 1420px; top: 1100px;">
-                        smoothness of the curves
-                    </div>
-                    <div class="annotation annotation--lightgreen" style="left: 1020px; top: 1230px;">
-                        rhythmic repetition
-                    </div>
-                    <div class="annotation annotation--lavender" style="left: 1050px; top: 1450px;">
-                        curved lines traverse across different parts, together to create a story
-                    </div>
-                    <div class="annotation annotation--lightsalmon" style="left: 1290px; top: 1540px;">
-                        single gesture, linear narrative
-                    </div>
-                    <div class="annotation annotation annotation--orange" style="left: 1420px; top: 1590px;">
-                        haptic invitation
+                    <div class="artefact" hidden>
+                        <img id="artefact-photo" draggable="false" alt="The Artefact">
+                        <svg id="artefact-marks" xmlns="http://www.w3.org/2000/svg"></svg>
                     </div>
                 </div>
             </figure>
+            <div class="upload-panel">
+                <label class="upload-panel--button">
+                    <input type="file" id="upload-input" accept="image/*" hidden>
+                    <span class="material-symbols-outlined">add_photo_alternate</span>
+                    <span>Upload a photo</span>
+                </label>
+                <p id="status" role="status">Upload a photo of an Artefact to start.</p>
+            </div>
         </section>
     </main>
 </body>

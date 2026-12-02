@@ -13,7 +13,8 @@
     "scenarios": "node --env-file-if-exists=.env scripts/engine-scenarios.mjs",
     "test": "node --test \"lib/**/*.test.mjs\"",
     "check": "npm run build && npm test",
-    "prepare": "git config core.hooksPath .githooks || true"
+    "prepare": "git config core.hooksPath .githooks || true",
+    "dev:stand-in": "vite --mode stand-in"
   },
   "repository": {
     "type": "git",
@@ -28,10 +29,12 @@
   },
   "homepage": "https://github.com/ok-val/fCrit-interfaceMockup-2026#readme",
   "devDependencies": {
+    "vercel": "^56.3.2",
+    "vite": "^8.1.5"
+  },
+  "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
     "sharp": "^0.35.6",
-    "vercel": "^56.3.2",
-    "vite": "^8.1.5",
     "zod": "^4.6.7"
   }
 }

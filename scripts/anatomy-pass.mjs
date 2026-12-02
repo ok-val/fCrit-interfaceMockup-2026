@@ -17,10 +17,9 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { z } from "zod";
-import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { normalisePhoto } from "../lib/photo.mjs";
-import { DEFAULT_MODEL, priceFor, dollars, createModelClient, imageBlock } from "../lib/model.mjs";
+import { DEFAULT_MODEL, priceFor, dollars, createModelClient } from "../lib/model.mjs";
+import { ANATOMY_INSTRUCTIONS, anatomyMessages, readAnatomy } from "../lib/anatomy.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const IMAGES = path.join(ROOT, "test-images");
@@ -43,43 +42,6 @@ const custom = opt("rates", null)?.split(",").map(Number);
 const PRICE = priceFor(MODEL, custom);
 if (!PRICE) console.warn(`No prices for ${MODEL}; costs will show as 0. Pass --rates <in>,<out>.`);
 
-// ---------- the instructions (rules, no sample dialogue: ADR 0004) ----------
-const SYSTEM = `You read the Anatomy of an Artefact from a single photograph.
-
-The Artefact is the one made thing the photo is of: a piece of furniture, a sculpture, a mockup, a poster, a painting, or any other made form. Its Anatomy is its nameable pieces: the skeleton a designer would point at and name. Naming is not judging: you give no opinion about the form, and you never name a style, period, movement, designer, brand or product.
-
-The photo is one viewpoint. Depth, material and anything hidden are read, not seen. Say how firm each reading is with one of three levels:
-- "plain": the photo shows it unmistakably and any designer would give it the same name.
-- "reads as": an inference. The piece is partly hidden, continuous with another piece, or its depth or material is read from this one view.
-- "open": genuinely ambiguous. More than one reading is reasonable, so the name is only a working label.
-
-Rules:
-- Name pieces of the Artefact only, not the background, floor, props or shadows.
-- Use the ordinary names a maker would use for this kind of thing. Prefer a plain name over a specialist one when both are accurate.
-- Name only pieces that are at least partly visible. Do not add pieces the kind of thing usually has but this photo does not show.
-- Name pieces at the size a person would point at in conversation. Leave out fasteners and small hardware unless they are prominent.
-- A run of identical repeated pieces may be one entry with a plural name and one box around the whole run.
-- Where two named pieces are one continuous member, with no visible joint, name each part of it separately, list each in the other's merges_with, and level them "reads as" or "open" unless the continuity is unmistakable.
-- In note, give at most one short sentence on what makes the reading less than plain. Leave note empty for plain pieces.
-- First name what kind of thing the Artefact is, with its own level. For abstract work the kind may be plain ("painting") while what it depicts is open; name only the kind here and put depicted subjects in pieces.
-
-Boxes: for each piece give a tight box around its visible extent, in pixel coordinates of the image as given, origin at the top left: x1,y1 is the top-left corner, x2,y2 the bottom-right. The image size is stated with the photo. Ids are P1, P2, and so on, in the order you list them.`;
-
-const Level = z.enum(["plain", "reads as", "open"]);
-const Anatomy = z.object({
-  artefact: z.object({ kind: z.string(), level: Level }),
-  pieces: z.array(
-    z.object({
-      id: z.string(),
-      name: z.string(),
-      level: Level,
-      box: z.object({ x1: z.number(), y1: z.number(), x2: z.number(), y2: z.number() }),
-      merges_with: z.array(z.string()),
-      note: z.string(),
-    }),
-  ),
-});
-
 // ---------- helpers ----------
 function listPhotos() {
   return fs
@@ -95,18 +57,6 @@ async function normaliseAndKeep(photo) {
   fs.mkdirSync(OUT_IMG, { recursive: true });
   fs.writeFileSync(path.join(OUT_IMG, `${photo.id}.jpg`), img.data);
   return img;
-}
-
-function messagesFor(img) {
-  return [
-    {
-      role: "user",
-      content: [
-        imageBlock(img),
-        { type: "text", text: `Image size: ${img.width} x ${img.height} pixels. Read the Anatomy of the Artefact in this photo.` },
-      ],
-    },
-  ];
 }
 
 // ---------- review page ----------
@@ -156,7 +106,7 @@ for (const photo of chosen) {
   const img = await normaliseAndKeep(photo);
 
   if (flag("estimate")) {
-    const count = await client.messages.countTokens({ model: MODEL, system: SYSTEM, messages: messagesFor(img) });
+    const count = await client.messages.countTokens({ model: MODEL, system: ANATOMY_INSTRUCTIONS, messages: anatomyMessages(img) });
     totalIn += count.input_tokens;
     console.log(`${photo.id}: ${img.width}x${img.height}, ${count.input_tokens} input tokens`);
     continue;
@@ -164,21 +114,15 @@ for (const photo of chosen) {
 
   const started = Date.now();
   try {
-    const stream = client.messages.stream({
-      model: MODEL,
-      max_tokens: 16000,
-      system: SYSTEM,
-      messages: messagesFor(img),
-      output_config: { effort: EFFORT, format: zodOutputFormat(Anatomy) },
-    });
-    const msg = await stream.finalMessage();
-    if (msg.stop_reason === "refusal" || msg.stop_reason === "max_tokens") {
-      console.error(`${photo.id}: stopped (${msg.stop_reason}), nothing saved`);
+    let read;
+    try {
+      read = await readAnatomy(client, img, { model: MODEL, effort: EFFORT });
+    } catch (err) {
+      console.error(`${photo.id}: ${err.message}, nothing saved`);
       continue;
     }
-    const text = msg.content.filter((b) => b.type === "text").map((b) => b.text).join("");
-    const anatomy = Anatomy.parse(JSON.parse(text));
-    const cost = dollars(msg.usage, PRICE);
+    const { anatomy, usage } = read;
+    const cost = dollars(usage, PRICE);
     fs.mkdirSync(OUT, { recursive: true });
     fs.writeFileSync(
       outFile,
@@ -188,11 +132,11 @@ for (const photo of chosen) {
           image: `img/${photo.id}.jpg`,
           width: img.width,
           height: img.height,
-          model: msg.model,
+          model: read.model,
           effort: EFFORT,
           ran_at: new Date().toISOString(),
           seconds: Math.round((Date.now() - started) / 100) / 10,
-          usage: msg.usage,
+          usage,
           cost_estimate_usd: Number(cost.toFixed(4)),
           anatomy,
         },
@@ -200,15 +144,15 @@ for (const photo of chosen) {
         2,
       ),
     );
-    totalIn += msg.usage.input_tokens;
-    totalOut += msg.usage.output_tokens;
+    totalIn += usage.input_tokens;
+    totalOut += usage.output_tokens;
     totalCost += cost;
     ran++;
     const lv = (l) => anatomy.pieces.filter((p) => p.level === l).length;
     console.log(
       `${photo.id}: ${anatomy.artefact.kind} (${anatomy.artefact.level}), ${anatomy.pieces.length} pieces ` +
         `[plain ${lv("plain")}, reads as ${lv("reads as")}, open ${lv("open")}]  ` +
-        `${msg.usage.input_tokens} in / ${msg.usage.output_tokens} out  ~$${cost.toFixed(3)}`,
+        `${usage.input_tokens} in / ${usage.output_tokens} out  ~$${cost.toFixed(3)}`,
     );
   } catch (err) {
     console.error(`${photo.id}: failed: ${err.message}`);

@@ -62,6 +62,12 @@ How the checks work, and their limits:
 
 **Knowledge base size:** 7,799 tokens on the real tokenizer, above the "about 5k" in ADR 0001. The recall test should run at this size.
 
+## Endpoints (free, automatic: `lib/api.test.mjs`)
+
+The upload and turn endpoints run with a stand-in model, in `npm test`. Covered so far (ticket 05, no saving yet): an upload of any format comes back as a JPEG capped at 1024 px with its Anatomy, continuity made two-way; a file that isn't an image, or a request that isn't a turn request, is refused before the model is called; a message pointing at a mark the page didn't send is refused; new-mark boxes come back as fCrit's circles, a little larger than the box, inline where fCrit put them; a reply with a tag that resolves to nothing, malformed JSON, or an Anatomy reply that isn't one comes back as a visible error with nothing kept. Still to add with saving (06, 07): the daily limit, uninvited users, one designer reading another's Artefacts, and every saved tag resolving to a saved mark.
+
+The interface is checked by the owner in the browser. `npm run dev:stand-in` runs the page with a free stand-in model (a message containing "bad tag" or "bad json" shows the error); `npm run dev` uses the real model.
+
 ## Recall test (ADR 0001)
 
 Whether the model uses entries from anywhere in the knowledge base, not just its start and end, when the whole of it is in the prompt. Runs once the larger API credit is available; ADR 0001 is accepted when it passes.

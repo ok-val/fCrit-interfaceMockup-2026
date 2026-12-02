@@ -1,23 +1,24 @@
-// The dev server also answers /api/artefact and /api/turn with the same handlers Vercel runs
-// (lib/http.mjs), so `npm run dev` is the whole app locally. Keys come from .env.
+// The dev server also answers /api/artefact (POST, GET) and /api/turn with the same handlers Vercel runs
+// (lib/http.mjs), so `npm run dev` is the whole app locally. Keys come from .env, and sign-in
+// goes to the Supabase project named there.
 //   npm run dev              uses the real model (paid)
 //   npm run dev:stand-in     uses a free stand-in model
 
 import { defineConfig, loadEnv } from "vite";
 
-const ROUTES = { "/api/artefact": "handleUpload", "/api/turn": "handleTurn" };
+const ROUTES = { "POST /api/artefact": "handleUpload", "GET /api/artefact": "handleOpen", "POST /api/turn": "handleTurn" };
 
 function apiRoutes() {
   return {
     name: "fcrit-api",
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
-        const route = ROUTES[req.url.split("?")[0]];
-        if (!route || req.method !== "POST") return next();
+        const route = ROUTES[`${req.method} ${req.url.split("?")[0]}`];
+        if (!route) return next();
         const chunks = [];
         for await (const c of req) chunks.push(c);
         const http = await server.ssrLoadModule("/lib/http.mjs");
-        const response = await http[route](new Request(`http://localhost${req.url}`, { method: "POST", headers: req.headers, body: Buffer.concat(chunks) }));
+        const response = await http[route](new Request(`http://localhost${req.url}`, { method: req.method, headers: req.headers, body: req.method === "GET" ? undefined : Buffer.concat(chunks) }));
         res.statusCode = response.status;
         response.headers.forEach((v, k) => res.setHeader(k, v));
         res.end(Buffer.from(await response.arrayBuffer()));

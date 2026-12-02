@@ -876,3 +876,74 @@ canvas {
     --main-fill: var(--orange);
     color: whitesmoke;
 }
+/* Sign-in, shown while signed out (auth.js) */
+
+#sign-in {
+    margin: auto;
+    width: min(360px, calc(100% - 32px));
+    padding: 24px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius);
+    background-color: var(--chat-thread-bg-color);
+}
+
+#sign-in::backdrop {
+    background-color: var(--root-bg-color);
+}
+
+#sign-in h1 {
+    font-family: "Funnel Display", sans-serif;
+    margin-bottom: 16px;
+}
+
+#sign-in form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+#sign-in form[hidden] {
+    display: none;
+}
+
+#sign-in input,
+#sign-in button {
+    font: inherit;
+    padding: 6px 10px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius);
+}
+
+#sign-in button {
+    background-color: white;
+    cursor: pointer;
+}
+
+#sign-in button:hover {
+    background-color: var(--btn-hover-color);
+}
+
+#sign-in button.sign-in--link {
+    border: none;
+    background: none;
+    text-decoration: underline;
+    color: #6a655f;
+}
+
+#sign-in--status {
+    margin-top: 12px;
+    font-size: 0.9em;
+    color: #6a655f;
+}
+
+#sign-in--status:empty {
+    display: none;
+}
+
+#sign-in--status.is-error {
+    color: #b3261e;
+}
+
+.upload-panel--button[hidden] {
+    display: none;
+}

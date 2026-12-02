@@ -1,7 +1,10 @@
-// The tracer bullet's conversation: upload a photo, circle places on the Artefact, drag circles
-// into the message, send it, and show fCrit's turn with its circles inline and on the Artefact.
-// One Thread, nothing saved: this page holds the photo, its Anatomy, the marks and the Thread,
-// and sends them with each message (lib/api.mjs). Texts carry marks as {<markId>}.
+// The conversation: upload a photo, circle places on the Artefact, drag circles into the
+// message, send it, and show fCrit's turn with its circles inline and on the Artefact. Everything
+// is saved on the server as it happens (lib/api.mjs): on sign-in the page opens the newest
+// Artefact's Thread, and each message sends only its text and the circles first drawn for it.
+// Texts carry marks as {<markId>}.
+
+import { accessToken, watchSession } from './auth.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const DISPLAY_LONG_EDGE = 640; // px on the Insight Canvas, at no zoom
@@ -21,10 +24,9 @@ const chatInput = document.getElementById('chat-input');
 const brush = document.getElementById('freehand-toggle');
 
 const state = {
+    threadId: null,
     photo: null, // { b64, width, height }
-    anatomy: null, // never shown
-    marks: new Map(), // id -> { id, cx, cy, r, author, turn }; turn is null until a sent message uses it
-    thread: [], // [{ author, text }]
+    marks: new Map(), // id -> { id, cx, cy, r, author, turn }; turn is null until a saved message uses it
     busy: false,
 };
 
@@ -52,10 +54,12 @@ async function prepareUpload(file) {
     }
 }
 
-async function postJson(url, body, headers) {
+// A call to the server as the signed-in tester.
+async function callServer(method, url, body, headers = {}) {
     let res;
     try {
-        res = await fetch(url, { method: 'POST', body, headers });
+        const token = await accessToken();
+        res = await fetch(url, { method, body, headers: { ...headers, Authorization: `Bearer ${token}` } });
     } catch {
         return { ok: false, error: 'Could not reach the server. Check your connection and try again.' };
     }
@@ -68,7 +72,7 @@ async function postJson(url, body, headers) {
     if (res.ok && data) return { ok: true, data };
     if (res.status === 413) return { ok: false, error: 'The file is too large to upload.' };
     if (res.status === 504) return { ok: false, error: 'The server took too long to answer. Try again.' };
-    return { ok: false, error: data?.error ?? `The server answered ${res.status}.`, details: data?.details ?? [] };
+    return { ok: false, status: res.status, error: data?.error ?? `The server answered ${res.status}.`, details: data?.details ?? [], data };
 }
 
 uploadInput.addEventListener('change', async () => {
@@ -79,20 +83,49 @@ uploadInput.addEventListener('change', async () => {
     setStatus('Preparing the photo…');
     const body = await prepareUpload(file);
     setStatus('Looking at the Artefact… this can take up to a minute.');
-    const res = await postJson('/api/artefact', body, { 'Content-Type': body.type || 'application/octet-stream' });
+    const res = await callServer('POST', '/api/artefact', body, { 'Content-Type': body.type || 'application/octet-stream' });
     state.busy = false;
     if (!res.ok) {
         setStatus([res.error, ...(res.details ?? [])].join(' '), true);
         return;
     }
-    startArtefact(res.data);
+    showThread(res.data.thread);
+    setStatus('Circle a place with the brush, then drag the circle into your message.');
 });
 
-function startArtefact({ photo, anatomy }) {
-    Object.assign(state, { photo, anatomy, marks: new Map(), thread: [] });
+// ---------- opening a saved Thread ----------
+
+function clearPage() {
+    arm(false);
+    Object.assign(state, { threadId: null, photo: null, marks: new Map() });
     chatThread.replaceChildren();
     chatInput.replaceChildren();
     marksSvg.replaceChildren();
+    artefact.hidden = true;
+    chatInput.dataset.placeholder = 'Upload a photo of an Artefact to start.';
+}
+
+// On sign-in (or reload), open the newest Artefact's Thread as it was saved.
+async function openSaved() {
+    setStatus('Opening your Artefact…');
+    const res = await callServer('GET', '/api/artefact');
+    if (!res.ok) {
+        setStatus(res.error, true);
+        return;
+    }
+    if (res.data.thread) {
+        showThread(res.data.thread);
+        setStatus('');
+    } else {
+        clearPage();
+        setStatus('Upload a photo of an Artefact to start.');
+    }
+}
+
+/** Show a Thread from the server: { threadId, photo, turns, marks } (a ThreadView, lib/api.mjs). */
+function showThread({ threadId, photo, turns, marks }) {
+    clearPage();
+    Object.assign(state, { threadId, photo });
     chatInput.dataset.placeholder = 'What can you see? Circle a place with the brush, then drag the circle in here.';
 
     const scale = DISPLAY_LONG_EDGE / Math.max(photo.width, photo.height);
@@ -108,7 +141,12 @@ function startArtefact({ photo, anatomy }) {
     artefact.style.left = `${vp.left + (vp.width - photo.width * scale) / 2 - wr.left}px`;
     artefact.style.top = `${vp.top + (vp.height - photo.height * scale) / 2 - wr.top}px`;
 
-    setStatus('Circle a place with the brush, then drag the circle into your message.');
+    for (const m of marks) {
+        state.marks.set(m.id, m);
+        drawMark(m);
+    }
+    for (const t of turns) renderTurn(t, t.author === 'user' ? 'turn--user' : 'turn--ai', { scroll: false });
+    chatThread.lastElementChild?.scrollIntoView({ block: 'end' });
 }
 
 // ---------- circles on the Artefact ----------
@@ -313,7 +351,7 @@ function readMessage() {
 }
 
 // A sent turn: its words, with each mark as an inline circle where its author put it.
-function renderTurn(turn, className) {
+function renderTurn(turn, className, { scroll = true } = {}) {
     const li = document.createElement('li');
     li.className = className;
     for (const [i, piece] of turn.text.split(/\{([^{}]+)\}/).entries()) {
@@ -321,7 +359,7 @@ function renderTurn(turn, className) {
         else if (piece) li.appendChild(document.createTextNode(piece));
     }
     chatThread.appendChild(li);
-    li.scrollIntoView({ block: 'end', behavior: 'smooth' });
+    if (scroll) li.scrollIntoView({ block: 'end', behavior: 'smooth' });
     return li;
 }
 
@@ -352,10 +390,8 @@ async function send() {
     if (!message) return;
 
     chatThread.querySelectorAll('.turn--error').forEach((li) => li.remove());
-    const turnNo = state.thread.length + 1;
     const used = [...message.matchAll(/\{([^{}]+)\}/g)].map((m) => m[1]);
-    const madeNow = used.filter((id) => state.marks.get(id)?.turn === null);
-    for (const id of madeNow) state.marks.get(id).turn = turnNo;
+    const madeNow = [...new Set(used)].filter((id) => state.marks.get(id)?.turn === null);
 
     const draft = [...chatInput.childNodes];
     chatInput.replaceChildren();
@@ -366,34 +402,50 @@ async function send() {
     chatThread.appendChild(pending);
     state.busy = true;
 
-    const marks = [...state.marks.values()].filter((m) => m.turn !== null);
-    const res = await postJson(
-        '/api/turn',
-        JSON.stringify({ photo: state.photo, anatomy: state.anatomy, marks, thread: state.thread, message }),
-        { 'Content-Type': 'application/json' },
-    );
+    const marks = madeNow.map((id) => {
+        const { cx, cy, r } = state.marks.get(id);
+        return { id, cx, cy, r };
+    });
+    const res = await callServer('POST', '/api/turn', JSON.stringify({ threadId: state.threadId, message, marks }), {
+        'Content-Type': 'application/json',
+    });
     state.busy = false;
     pending.remove();
 
-    if (!res.ok) {
+    // The user's turn is saved unless the request was refused outright.
+    const userTurn = res.ok ? res.data.userTurn : res.data?.userTurn;
+    if (userTurn) {
+        for (const m of userTurn.marks) {
+            state.marks.set(m.id, m);
+            setDraft(m.id, false);
+        }
+    } else {
         // Nothing of this exchange is kept: the message goes back in the box to send again.
         userLi.remove();
-        for (const id of madeNow) state.marks.get(id).turn = null;
         chatInput.replaceChildren(...draft);
-        renderError(res.error, res.details);
+    }
+    if (!res.ok) {
+        // If fCrit's reply could not be used, the user's words stay saved and they can write again.
+        renderError(res.status === 401 ? 'You are signed out. Sign in again to carry on.' : res.error, res.details);
         return;
     }
 
     const { turn } = res.data;
-    for (const id of madeNow) setDraft(id, false);
     for (const m of turn.marks) {
         state.marks.set(m.id, m);
         drawMark(m);
     }
-    state.thread.push({ author: 'user', text: message }, { author: 'fcrit', text: turn.text });
     renderTurn(turn, 'turn--ai');
     setStatus('');
 }
+
+watchSession({
+    onSignedIn: openSaved,
+    onSignedOut: () => {
+        clearPage();
+        setStatus('');
+    },
+});
 
 chatInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {

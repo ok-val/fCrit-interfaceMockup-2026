@@ -62,11 +62,32 @@ How the checks work, and their limits:
 
 **Knowledge base size:** 7,799 tokens on the real tokenizer, above the "about 5k" in ADR 0001. The recall test should run at this size.
 
-## Endpoints (free, automatic: `lib/api.test.mjs`)
+## Endpoints and saving (free, automatic: `lib/api.test.mjs`, `lib/db.test.mjs`)
 
-The upload and turn endpoints run with a stand-in model, in `npm test`. Covered so far (ticket 05, no saving yet): an upload of any format comes back as a JPEG capped at 1024 px with its Anatomy, continuity made two-way; a file that isn't an image, or a request that isn't a turn request, is refused before the model is called; a message pointing at a mark the page didn't send is refused; new-mark boxes come back as fCrit's circles, a little larger than the box, inline where fCrit put them; a reply with a tag that resolves to nothing, malformed JSON, or an Anatomy reply that isn't one comes back as a visible error with nothing kept. Still to add with saving (06, 07): the daily limit, uninvited users, one designer reading another's Artefacts, and every saved tag resolving to a saved mark.
+Both run in `npm test`, with no Supabase project and no model spend. The saving schema (`supabase/migrations/`) runs in PGlite (Postgres in WebAssembly), on a small stand-in for the parts of Supabase it relies on (`lib/testing/supabase-shim.sql`: the anon and authenticated roles, `auth.uid()` from the JWT claims, storage objects). Every call runs as one invited tester, so row-level security applies as it does behind Supabase. Not covered: Supabase's own HTTP layer, the thin transport in `lib/supabase.mjs`, and real tokens; `npm run dev:offline` exercises the transport in the browser (below).
 
-The interface is checked by the owner in the browser. `npm run dev:stand-in` runs the page with a free stand-in model (a message containing "bad tag" or "bad json" shows the error); `npm run dev` uses the real model.
+- **Database** (`lib/db.test.mjs`, ticket 06):
+  - A tester cannot read another tester's Artefacts, images, Threads, turns, marks or photos.
+  - A tester cannot add turns or marks to another tester's Thread, through the save function or directly, and cannot change a mark.
+  - An anonymous visitor reads nothing and can call none of the functions.
+  - A turn pointing at a mark that is not on its Artefact is refused, and nothing of it is saved.
+  - Opening a Thread gives its turns in order, and every mark with who made it, in which Thread and turn.
+- **Endpoints** (`lib/api.test.mjs`, tickets 05 and 06), with a stand-in model and the test database:
+  - Upload: a photo of any format comes back as a JPEG capped at 1024 px, saved as a new Artefact with an empty Thread; the Anatomy is never sent to the page. The stored Anatomy has continuity made two-way. A file that isn't an image is refused before the model is called. An Anatomy reply that isn't one comes back as a visible error, and nothing is saved.
+  - An unsigned request (upload, open or turn) is refused, with no model call and nothing saved.
+  - fCrit's new-mark boxes are saved as its circles, a little larger than the box, inline where it put them.
+  - Reloading keeps the Artefact, its Thread, its turns and its circles, and every saved tag resolves to a saved mark.
+  - fCrit sees the Thread so far and every circle on the Artefact on its next turn.
+  - A malformed reply, or one with a tag that resolves to nothing, saves nothing for fCrit's turn and returns a visible error. The user's turn is kept.
+  - These are refused before anything is saved: a message pointing at a mark that is neither on the Artefact nor sent with it, a circle sent but not placed in the message, and a request that isn't a turn request.
+  - A tester cannot take a turn in, or open, another tester's Thread.
+- Still to add: the daily limit (07).
+
+The interface is checked by the owner in the browser:
+
+- `npm run dev:offline` runs the whole page with no Supabase project and the free stand-in model. A local Supabase stand-in (`scripts/stand-in-supabase.mjs`) runs the real migrations in PGlite. Sign in as ann@example.com or ben@example.com with the code 123456; any other email is refused as uninvited. Nothing is kept after it stops.
+- `npm run dev:stand-in` uses the Supabase project in `.env` with the stand-in model; `npm run dev` uses the real model.
+- With the stand-in model, a message containing "bad tag" or "bad json" shows the error.
 
 ## Recall test (ADR 0001)
 

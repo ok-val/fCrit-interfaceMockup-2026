@@ -717,15 +717,76 @@ button {
     position: relative;
 }
 
-.upload-panel {
+.canvas-top {
     position: absolute;
     top: 12px;
     left: 12px;
+    right: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    pointer-events: none;
+}
+
+.upload-panel {
     display: flex;
     align-items: center;
     gap: 10px;
-    max-width: calc(100% - 24px);
-    pointer-events: none;
+    max-width: 100%;
+}
+
+/* The Artefact list: a roll of placeholder tiles, collapsible to its button. */
+
+#artefact-list {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    max-width: 100%;
+}
+
+#artefact-list[hidden],
+#artefact-list--list[hidden] {
+    display: none;
+}
+
+#artefact-list--toggle[aria-expanded="false"] .material-symbols-outlined {
+    transform: rotate(180deg);
+}
+
+#artefact-list--list {
+    display: flex;
+    gap: 6px;
+    margin: 0;
+    padding: 0 0 4px;
+    list-style: none;
+    overflow-x: auto;
+    pointer-events: auto;
+}
+
+.artefact-list--tile {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    width: 64px;
+    height: 64px;
+    padding: 4px;
+    font: inherit;
+    font-size: 0.75em;
+    color: #6a655f;
+    background-color: #f1efed;
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius);
+    cursor: pointer;
+}
+
+.artefact-list--tile:hover {
+    background-color: var(--btn-hover-color);
+}
+
+.artefact-list--tile[aria-current="true"] {
+    border: 2px solid #6a655f;
+    color: #2b2926;
 }
 
 .upload-panel--button {

@@ -1,8 +1,9 @@
 // The conversation: upload a photo, circle places on the Artefact, drag circles into the
 // message, send it, and show fCrit's turn with its circles inline and on the Artefact. Everything
-// is saved on the server as it happens (lib/api.mjs): on sign-in the page opens the newest
-// Artefact's Thread, and each message sends only its text and the circles first drawn for it.
-// Texts carry marks as {<markId>}.
+// is saved on the server as it happens (lib/api.mjs): on sign-in the page opens the most recently
+// used Artefact's Thread, and each message sends only its text and the circles first drawn for it.
+// The Artefact list across the top of the Insight Canvas holds every Artefact, most recently used
+// first, and opens any of them. Texts carry marks as {<markId>}.
 
 import { accessToken, watchSession } from './auth.js';
 
@@ -22,6 +23,9 @@ const statusLine = document.getElementById('status');
 const chatThread = document.getElementById('chat-thread');
 const chatInput = document.getElementById('chat-input');
 const brush = document.getElementById('freehand-toggle');
+const artefactList = document.getElementById('artefact-list');
+const listToggle = document.getElementById('artefact-list--toggle');
+const listTiles = document.getElementById('artefact-list--list');
 
 const state = {
     threadId: null,
@@ -91,6 +95,7 @@ uploadInput.addEventListener('change', async () => {
     }
     showThread(res.data.thread);
     setStatus('Circle a place with the brush, then drag the circle into your message.');
+    refreshArtefactList();
 });
 
 // ---------- opening a saved Thread ----------
@@ -105,10 +110,15 @@ function clearPage() {
     chatInput.dataset.placeholder = 'Upload a photo of an Artefact to start.';
 }
 
-// On sign-in (or reload), open the newest Artefact's Thread as it was saved.
-async function openSaved() {
+// On sign-in (or reload), open the most recently used Artefact's Thread as it was saved, or the
+// Thread picked from the Artefact list. Opening waits while an upload or a send is under way.
+async function openSaved(threadId = null) {
+    if (state.busy) return;
+    state.busy = true;
     setStatus('Opening your Artefact…');
-    const res = await callServer('GET', '/api/artefact');
+    const res = await callServer('GET', threadId ? `/api/artefact?thread=${encodeURIComponent(threadId)}` : '/api/artefact');
+    state.busy = false;
+    refreshArtefactList();
     if (!res.ok) {
         setStatus(res.error, true);
         return;
@@ -120,6 +130,64 @@ async function openSaved() {
         clearPage();
         setStatus('Upload a photo of an Artefact to start.');
     }
+}
+
+// ---------- the Artefact list: every Artefact, most recently used first ----------
+
+function setListOpen(open) {
+    listToggle.setAttribute('aria-expanded', String(open));
+    listTiles.hidden = !open;
+}
+listToggle.addEventListener('click', () => setListOpen(listTiles.hidden));
+
+// "Today", "Yesterday", "3 Dec", or "3 Dec 2025" for another year, in the tester's own time.
+function dayLabel(iso) {
+    const day = new Date(iso);
+    const midnight = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    const daysAgo = Math.round((midnight(new Date()) - midnight(day)) / 86400000);
+    if (daysAgo === 0) return 'Today';
+    if (daysAgo === 1) return 'Yesterday';
+    const sameYear = day.getFullYear() === new Date().getFullYear();
+    return day.toLocaleDateString(undefined, { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) });
+}
+
+function pickArtefact(threadId) {
+    if (threadId === state.threadId) return;
+    if (state.busy) {
+        setStatus('Wait for fCrit to finish, then open another Artefact.', true);
+        return;
+    }
+    // Opening another Artefact clears the message box and any circle not yet sent.
+    if (readMessage()) {
+        setStatus('Send or clear your message first: opening another Artefact would lose it.', true);
+        return;
+    }
+    openSaved(threadId);
+}
+
+// The tiles are placeholders until the list's visual design is settled.
+function showArtefactList(artefacts) {
+    listTiles.replaceChildren(
+        ...artefacts.map((a) => {
+            const li = document.createElement('li');
+            const tile = document.createElement('button');
+            tile.type = 'button';
+            tile.className = 'artefact-list--tile';
+            tile.textContent = dayLabel(a.lastUsed);
+            tile.title = `Last used ${new Date(a.lastUsed).toLocaleString()}`;
+            if (a.threadId === state.threadId) tile.setAttribute('aria-current', 'true');
+            tile.addEventListener('click', () => pickArtefact(a.threadId));
+            li.appendChild(tile);
+            return li;
+        }),
+    );
+    artefactList.hidden = artefacts.length === 0;
+}
+
+async function refreshArtefactList() {
+    const res = await callServer('GET', '/api/artefacts');
+    if (res.ok) showArtefactList(res.data.artefacts);
+    // A list that won't load leaves the open Artefact usable; the next refresh tries again.
 }
 
 /** Show a Thread from the server: { threadId, photo, turns, marks } (a ThreadView, lib/api.mjs). */
@@ -419,6 +487,7 @@ async function send() {
             state.marks.set(m.id, m);
             setDraft(m.id, false);
         }
+        refreshArtefactList(); // a saved turn makes this Artefact the most recently used
     } else {
         // Nothing of this exchange is kept: the message goes back in the box to send again.
         userLi.remove();
@@ -446,9 +515,10 @@ async function send() {
 }
 
 watchSession({
-    onSignedIn: openSaved,
+    onSignedIn: () => openSaved(),
     onSignedOut: () => {
         clearPage();
+        showArtefactList([]);
         setStatus('');
     },
 });

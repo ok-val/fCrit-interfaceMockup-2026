@@ -6,11 +6,11 @@
 
 **Status:** ready-for-agent
 
-- [ ] An invited tester can sign in with the link or with the code; an uninvited email is refused with a plain message.
+- [x] An invited tester can sign in with the link or with the code; an uninvited email is refused with a plain message.
 - [x] Reloading the page keeps the Artefact, its Thread, its turns and its circles.
 - [x] A tester cannot read another tester's Artefacts, Threads, turns or marks (tested).
 - [x] Turn-endpoint tests with a stand-in model cover: a saved turn's tags all resolve to saved marks; new-mark boxes become saved circles; a malformed model reply saves nothing for fCrit's turn and returns a visible error; an unsigned request is refused.
-- [ ] Public sign-up is off.
+- [x] Public sign-up is off.
 
 ## Comments
 
@@ -85,3 +85,40 @@
 - **Invite email:** it carries only the link. If a mail scanner uses it up, the tester asks for a sign-in email on the page, which has the code.
 - **Reload:** it opens the newest Artefact. The list of Artefacts is ticket 08.
 - **Not verified yet:** the Supabase transport against a real project. It was checked only against the local stand-in.
+
+**2026-12-06 (agent, with the owner):** The owner set up the hosted Supabase project, steps 1 to 6. No keys are in the repo: the publishable key and URL are in `.env` (gitignored) and in Vercel, and the Resend API key is only in the Supabase dashboard. Boxes 1 and 5 are not checked yet. Where the setup differed from the list above:
+
+- **Step 1, project:** region East US (North Virginia), next to Vercel's default function region (`iad1`), because each turn makes several database calls. Free plan; it pauses after about a week idle. The GitHub integration is left off, so migrations are applied by hand. Reconsider when ticket 07 adds a second migration.
+- **Step 2, schema:** pasted into the SQL Editor and run once. The editor runs it as one transaction, and a second run would stop at "already exists".
+- **New step, custom SMTP (needed before step 4):** Supabase's built-in sender won't take custom templates, so without it the sign-in email has no code. It also only emails members of the Supabase organisation, and sends only 2 emails an hour. This contradicts ADR 0003, which says the built-in sender is enough for a handful of testers. Set up with Resend:
+  - Sending domain `mail.valnguyen.com`, a subdomain, so the main domain's email forwarding (Namecheap DNS) is untouched. Records added: DKIM TXT `resend._domainkey.mail`, CNAMEs `send.mail` and `rsend.mail` (SPF and bounces), and DMARC `v=DMARC1; p=none;` on `_dmarc`. All verified in public DNS.
+  - Supabase SMTP: `smtp.resend.com`, port 465, user `resend`, password a Resend key with sending access to that domain only. Sender `fCrit <signin@mail.valnguyen.com>`. The email limit is now 30 an hour (Authentication → Rate Limits).
+- **Step 4, templates:** both pasted. The owner rewrote the Magic Link template's last paragraph, dropping the mail-scanner sentence, in the dashboard and in `supabase/templates/magic_link.html`. Keep the two the same. The new wording still suggests the code works after the link has been used on another device; the code-after-link check below settles whether that's true.
+- **Step 5, URLs:** Site URL `https://fcrit-interface-design-2026.vercel.app` (no trailing slash). Redirect URLs: `http://localhost:5173` only. If Vite moves to 5174, links go to the Site URL. Previews are left out. Never add a `*.vercel.app` wildcard: anyone can own a matching site. A safe preview pattern ends in the team name.
+- **Step 6, keys:** the publishable key (`sb_publishable_…`) goes in `VITE_SUPABASE_ANON_KEY`, which supabase-js 2.120 accepts. It's set in Vercel for Production, and the project was redeployed.
+- **Production still serves the old mockup.** Vercel builds production from `origin/main` (`3dbff8b`), and this branch isn't pushed. The redeployed site has no sign-in and `/api/*` returns 404. The owner is merging other tickets first. Until then, check boxes 1 and 5 locally with `npm run dev:stand-in` against the real project. Invite links go to the Site URL, so accepting one lands on the mockup, not signed in. The account is still confirmed. Don't invite real testers until production runs this code.
+
+Added to the box 1 check:
+
+- **Code after link:** sign in by the link, then try the code from the same email. The link and code are probably one token, so the code likely fails. If it does, the "code still works after a mail scanner" claim is wrong: remove it from ADR 0003 and the comment at the top of `auth.js`.
+- **Invite never clicked:** invite a second address, don't click the invite, then ask for a sign-in email on the page. If the "Confirm signup" template arrives instead of Magic Link (no code, not branded), paste the Magic Link template into Confirm signup too.
+- **Used link:** a link that's already used lands on the page with the error in the URL. `auth.js` doesn't read it, so the tester sees the sign-in dialog with no explanation. They can recover by asking for a new email.
+- **Invite expiry:** the invite link expires with the email OTP setting (1 hour), so send invites when testers are ready.
+
+Remaining owner steps: 7, invite yourself, then 8, check boxes 1 and 5 with the checks above.
+
+**2026-12-06 (agent):** Boxes 1 and 5 were checked by the owner on the real Supabase project, locally with `npm run dev:stand-in`. All boxes are ticked; 07 is unblocked.
+
+- **Box 1:**
+  - The invite link confirmed the owner's account. It landed on the old mockup at the Site URL, and a second click got `otp_expired`, as a used link should.
+  - Sign-in by link and by code both work.
+  - The code from an email whose link was already used is refused, so the link and the code are one token.
+  - An uninvited email gets the invite-only message.
+- **Box 5:** the project's public auth settings (`/auth/v1/settings`) report `disable_signup: true`, with email sign-in on.
+- **Follow-ups, not done here:**
+  - The code doesn't survive a used link, so these are wrong:
+    - The mail-scanner reason in ADR 0003.
+    - The comment at the top of `auth.js`.
+    - The Magic Link template's last sentence, in the repo and in the dashboard.
+  - The invite-never-clicked check is still open. Do it before inviting real testers.
+  - Production runs this code only once the branch is merged to `main`. Until then, don't invite testers.

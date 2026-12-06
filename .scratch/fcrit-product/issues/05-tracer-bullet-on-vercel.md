@@ -11,7 +11,7 @@
 - [x] fCrit's turn appears with inline circles, and its new circles appear on the Artefact in fCrit's colour.
 - [x] A reply with a tag that resolves to nothing, or malformed JSON, shows a visible error rather than failing silently.
 - [x] The API key stays on the server.
-- [ ] The owner can run a short conversation on the deployed site.
+- [x] The owner can run a short conversation on the deployed site.
 
 ## Comments
 

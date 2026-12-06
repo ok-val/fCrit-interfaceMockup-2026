@@ -66,8 +66,9 @@ The user describes something they see in a form. Reply with the term of the one 
 `;
 
 const ReplySchema = z.object({ term: z.string() });
-const systemFor = (list) => [
-  { type: "text", text: INSTRUCTIONS + list.map((e) => e.text).join("\n\n"), cache_control: { type: "ephemeral" } },
+// Only a whole order is cached: it is reused for 90 calls. A baseline prompt is used once.
+const systemFor = (list, cache = true) => [
+  { type: "text", text: INSTRUCTIONS + list.map((e) => e.text).join("\n\n"), ...(cache && { cache_control: { type: "ephemeral" } }) },
 ];
 const messagesFor = (probe) => [{ role: "user", content: probe }];
 
@@ -149,7 +150,7 @@ if (flag("count")) {
 
 if (flag("estimate")) {
   // Each order's system prompt is one cached prefix: written on its first call, read on the
-  // rest. Baseline prompts are below the cache minimum, so all their input is paid in full.
+  // rest. Baseline prompts are not cached, so all their input is paid in full.
   // Output is not counted; it is a guess, thinking included.
   const OUT_LOW = 50, OUT_HIGH = 400;
   const count = async (system, probe) => (await client.messages.countTokens({ model: MODEL, system, messages: messagesFor(probe) })).input_tokens;
@@ -157,7 +158,7 @@ if (flag("estimate")) {
   const probeTokens = new Map();
   const prefixOf = new Map();
   await pool(entries, 5, async (e) => {
-    const base = await count(systemFor(baselineFor(entries, entries.indexOf(e))), probes[e.term]);
+    const base = await count(systemFor(baselineFor(entries, entries.indexOf(e)), false), probes[e.term]);
     const bare = await count(systemFor([]), probes[e.term]);
     const bareX = await count(systemFor([]), "x");
     probeTokens.set(e.term, bare - bareX);
@@ -198,7 +199,7 @@ if (flag("run")) {
         .stream({
           model: MODEL,
           max_tokens: 4000,
-          system: systemFor(c.list),
+          system: systemFor(c.list, c.condition !== "baseline"),
           messages: messagesFor(probes[c.target]),
           output_config: { effort: EFFORT, format: zodOutputFormat(ReplySchema) },
         })

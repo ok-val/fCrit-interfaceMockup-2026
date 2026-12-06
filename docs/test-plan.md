@@ -60,7 +60,7 @@ How the checks work, and their limits:
 - The owner's pass or fail per turn (2026-12-02): **36 of 36 passed**, verdicts in `test-images/engine-scenarios/out/engine-verdicts.json` (local). Of the turns pointed to above: the two-question turns (poster-0001:7, painting-0001:7) are "one questioning intention split into two steps, appropriate if anything", which refined the rule (below). Scenario 9's Ground moves passed, so Grounding the user's word before Comparing is acceptable there. The wrong-part-name turns, chair-0004:4, chair-0020:7 and the repeated openings all passed.
 - Rule refined (GLOSSARY, Move, 2026-12-02): a turn carries at most one *questioning intention*, which may take more than one question when each is a step toward the same thing. Questions with different intentions in one turn are what to avoid. The check now passes a turn with one question or none, and leaves a turn with more to the owner. Instructions updated to match; no re-run, since the owner already passed the two turns this concerns.
 
-**Knowledge base size:** 7,799 tokens on the real tokenizer, above the "about 5k" in ADR 0001. The recall test should run at this size.
+**Knowledge base size:** 7,799 tokens on the real tokenizer, above the "about 5k" first written in ADR 0001. The recall test ran at this size and passed (below).
 
 ## Endpoints and saving (free, automatic: `lib/api.test.mjs`, `lib/db.test.mjs`)
 
@@ -91,7 +91,16 @@ The interface is checked by the owner in the browser:
 
 ## Recall test (ADR 0001)
 
-Whether the model uses entries from anywhere in the knowledge base, not just its start and end, when the whole of it is in the prompt. Runs once the larger API credit is available; ADR 0001 is accepted when it passes.
+Whether the model uses entries from anywhere in the knowledge base, not just its start and end, when the whole of it is in the prompt.
+
+**Runner: `scripts/recall-test.mjs`** (`npm run recall`), logic in `lib/recall.mjs` (tested in `npm test`), probes in `scripts/recall-probes.json`, results in `docs/recall-test/` (`summary.md`, `results.json`). `--count` and `--estimate` are free.
+
+- Probes: one per entry (90). Each is a designer's description of something seen in a form, without the entry's term or its Plain/Expert wordings. The model replies with the term of the entry that names it, and a hit is an exact match. The owner read the probes before the run.
+- In-prompt: the whole knowledge base in three orders, with the thirds rotated (A = 1,2,3; B = 2,3,1; C = 3,1,2). Every entry sits once at the start, once in the middle and once at the end. Every probe runs against every order (270 calls), and each order is one cached prefix. Headings and section notes are dropped, so every order reads alike.
+- Baseline (ideal retrieval): the correct entry plus two neighbours either side in file order, or the nearest four at the ends of the file (90 calls).
+- Passes if no position is more than 5 points below the baseline.
+
+**Run (2026-12-06): passes.** Knowledge base 7,799 tokens. Hit rate 100% in the baseline and at the start, middle and end: every one of the 360 calls named the right entry. $1.054 actual (estimate $1.12 to $3.64), about 20 output tokens a call. ADR 0001 is accepted. Limit: both conditions hit the ceiling, so the test shows no loss from position at this size, but it cannot measure a small one. The ten pairs that share ground in the knowledge base (ticket 04) were all told apart. Re-run whenever the knowledge base grows: move `docs/recall-test/results.json` aside first, since `--run` skips calls already saved, and add probes for any new entries.
 
 ## Canvas Snapshot rendering (done: `scripts/snapshot-check.mjs`)
 

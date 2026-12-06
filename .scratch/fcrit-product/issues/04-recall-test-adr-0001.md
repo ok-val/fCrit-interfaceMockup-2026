@@ -6,10 +6,10 @@
 
 **Status:** ready-for-agent
 
-- [ ] The knowledge base's real token count is recorded.
-- [ ] The test design and its expected cost are stated and approved before any paid run.
-- [ ] Hit rates per position, in-prompt and baseline, are recorded.
-- [ ] ADR 0001 is set to accepted if it passes; if it fails, the result and the move to retrieval are recorded in a new ADR.
+- [x] The knowledge base's real token count is recorded.
+- [x] The test design and its expected cost are stated and approved before any paid run.
+- [x] Hit rates per position, in-prompt and baseline, are recorded.
+- [x] ADR 0001 is set to accepted if it passes; if it fails, the result and the move to retrieval are recorded in a new ADR.
 
 ## Comments
 
@@ -53,3 +53,5 @@ Each column holds every third exactly once, so every entry sits once at the star
 - Visual structure / Dependent, independent, precarious balance
 
 A probe the knowledge base cannot settle lowers both conditions where the pair sits in the same five entries. Where the pair is far apart in the file (Visual continuity / Flow, Mass / Visual weight, Silhouette / Profile), it lowers only the in-prompt rate. Such misses are listed in the summary, so the owner can judge whether a miss is recall or the probe.
+
+**2026-12-06 (agent), result: passes. Done.** The owner read the probes and approved the run. 360 calls, $1.054 actual (estimate $1.12 to $3.64). Every call named the right entry: 100% in the baseline and at the start, middle and end, with no misses, including the ten overlapping pairs above. ADR 0001 is now accepted, with the result added. The results are in `docs/recall-test/summary.md` and `results.json`, and in `docs/test-plan.md`. Limit, for the report: both conditions hit 100%, so the test shows no loss from position at 7,799 tokens, but it cannot measure a small one. Harder probes would be needed to test a larger knowledge base. A small fix after the run: baseline prompts are no longer sent for caching. The run wrote them to the cache for nothing, a cost of under a cent.

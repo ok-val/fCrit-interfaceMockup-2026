@@ -91,12 +91,6 @@ h6 {
     --chat-thread-bg-color: #F5F4F0;
     --root-bg-color: #EBE7DF;
 
-    --sunshine: #FFFFE0;
-    --lightgreen: #c7efcd;
-    --lavender: #e3dfff;
-    --lightsalmon: #f7dcc1;
-    --orange: #DA7F51;
-
     /* Circle colours show who made the mark (matches the Canvas Snapshot's pink) */
     --mark-user: #e0306f;
     --mark-fcrit: #0f7f86;
@@ -310,123 +304,68 @@ button {
 
 }
 
-/* grabbable texts from chat thread */
+/* Insights: kept phrases, coloured by who wrote the words */
 
-.color-picker {
-    position: absolute;
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
-    background: white;
-    border: 4px solid white;
-    border-radius: var(--border-radius);
-    outline: 1px solid var(--border-color);
-
-    z-index: 2;
-
-    display: flex;
-    gap: 1px;
-    flex-direction: column;
-
-    box-shadow: 1.5px 1.5px 8px rgba(82, 82, 82, 0.459);
+.insight {
+    color: inherit;
+    background-color: color-mix(in srgb, var(--insight-color) 20%, white);
+    border-radius: 4px;
+    padding: 1px 0; /* none at the sides: keeping a phrase doesn't shift the words after it */
+    cursor: pointer;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
 }
 
-.color-picker[hidden] {
+.insight:hover {
+    background-color: color-mix(in srgb, var(--insight-color) 34%, white);
+}
+
+.insight--user {
+    --insight-color: var(--mark-user);
+}
+
+.insight--fcrit {
+    --insight-color: var(--mark-fcrit);
+}
+
+#insight-menu {
+    position: fixed;
+    padding: 4px;
+    list-style: none;
+    background-color: white;
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius);
+    box-shadow: 1.5px 1.5px 8px rgba(82, 82, 82, 0.459);
+    z-index: 3;
+}
+
+#insight-menu[hidden] {
     display: none;
 }
 
-.color-picker > h5 {
-    font-size: 0.75em;
-    border-bottom: 1px solid lightgrey;
-    font-weight: 700;
-    color: gray;
-    padding: 4px 8px;
-    white-space: nowrap;
+#insight-menu button {
+    border: 0;
 }
 
-.color-picker--swatch {
-    position: relative;
-    padding: 4px 8px;
-    width: auto;
-    cursor: default;
+#insight-menu button:hover {
+    background-color: var(--btn-hover-color);
 }
 
-.color-picker--swatch:hover {
-    background-color: rgb(229, 229, 229);
-}
+/* Pointers: from hovered words to their circles, over the whole page (pointers.js) */
 
-.color-picker--swatch > svg {
-    position: relative;
-    top: 4px;
-    left: -4px;
-    display: inline-block;
-}
-
-.color-picker--swatch.is-disabled {
-    opacity: 0.35;
+#pointers {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
     pointer-events: none;
+    z-index: 2;
 }
 
-.color-picker--swatch__none {
-    border-top: 1px solid lightgrey;
-}
-
-.color-picker div { 
-    border-radius: 4px;
-}
-
-/* Pseudo-el runs short of color enumeration */
-
-/* .color-picker div::before {
-    content: '';
-    position: relative;
-    top: 3px;
-    left: -4px;
-    display: inline-block;
-    width: 16px;
-    height: 16px;
-    background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="%23007acc"><rect x="3" y="3" width="18" height="18" rx="2" /></svg>');
-} */
-
-
-.highlight {
-    position: relative;
-    border-radius: 4px;
-    cursor: grab;
-
-    background-color: var(--main-fill);
-    border: 1px solid color-mix(in hsl, grey 70%, var(--main-fill) 30%);
-
-    transition: background-color 100ms;
-}
-
-.highlight--sunshine {
-    --main-fill: var(--sunshine);
-}
-
-.highlight--lightgreen {
-    --main-fill: var(--lightgreen);
-}
-
-.highlight--lavender {
-    --main-fill: var(--lavender);
-}
-
-.highlight--lightsalmon {
-    --main-fill: var(--lightsalmon);
-}
-
-.highlight--orange {
-    --main-fill: var(--orange);
-    color: whitesmoke;
-}
-
-.highlight:hover .tooltip--text {
-    visibility: visible;
-    opacity: 1;
-    bottom: 125%;
-    left: 50%;
-    transform: translateX(-50%);
+#pointers path {
+    fill: none;
+    stroke: #6a655f;
+    stroke-width: 1.5px;
 }
 
 /* Tooltip text */
@@ -896,54 +835,6 @@ canvas {
     font-size: 0.9em;
 }
 
-/* canvas annotation settings */
-
-.annotation {
-    position: absolute;
-
-    font-weight: 500;
-    max-width: 32ch;
-    line-height: 1.33em;
-
-    padding: 4px 10px;
-    border-radius: 10px;
-    border: 1px solid var(--border-color);
-    box-shadow: 1.5px 1.5px 4px rgba(128, 128, 128, 0.459);
-
-    background-color: var(--main-fill);
-
-    /* change cursor hover state to grab */
-    cursor: grab;
-    /* stops touch drag from scrolling the page */
-    touch-action: none;
-    /* stops touch drag from selecting marqueeing elements */
-    user-select: none;
-}
-
-.annotation:active {
-    cursor: grabbing;
-}
-
-.annotation--sunshine {
-    --main-fill: var(--sunshine);
-}
-
-.annotation--lightgreen {
-    --main-fill: var(--lightgreen);
-}
-
-.annotation--lavender {
-    --main-fill: var(--lavender);
-}
-
-.annotation--lightsalmon {
-    --main-fill: var(--lightsalmon);
-}
-
-.annotation--orange {
-    --main-fill: var(--orange);
-    color: whitesmoke;
-}
 /* Sign-in, shown while signed out (auth.js) */
 
 #sign-in {

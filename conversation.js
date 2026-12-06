@@ -3,9 +3,11 @@
 // is saved on the server as it happens (lib/api.mjs): on sign-in the page opens the most recently
 // used Artefact's Thread, and each message sends only its text and the circles first drawn for it.
 // The Artefact list across the top of the Insight Canvas holds every Artefact, most recently used
-// first, and opens any of them. Texts carry marks as {<markId>}.
+// first, and opens any of them. Highlighting a phrase in a turn keeps it as an Insight, and hovering
+// an Insight or a turn draws Pointers to its circles. Texts carry marks as {<markId>}.
 
 import { accessToken, watchSession } from './auth.js';
+import { clearPointers, drawPointers } from './pointers.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const DISPLAY_LONG_EDGE = 640; // px on the Insight Canvas, at no zoom
@@ -26,11 +28,14 @@ const brush = document.getElementById('freehand-toggle');
 const artefactList = document.getElementById('artefact-list');
 const listToggle = document.getElementById('artefact-list--toggle');
 const listTiles = document.getElementById('artefact-list--list');
+const insightMenu = document.getElementById('insight-menu');
 
 const state = {
     threadId: null,
     photo: null, // { b64, width, height }
     marks: new Map(), // id -> { id, cx, cy, r, author, turn }; turn is null until a saved message uses it
+    turns: new Map(), // n -> { turn, li }: the Thread's saved turns and where each is shown
+    insights: new Map(), // id -> { id, turn, start, end, author }: a span of the turn's text
     busy: false,
 };
 
@@ -102,7 +107,9 @@ uploadInput.addEventListener('change', async () => {
 
 function clearPage() {
     arm(false);
-    Object.assign(state, { threadId: null, photo: null, marks: new Map() });
+    Object.assign(state, { threadId: null, photo: null, marks: new Map(), turns: new Map(), insights: new Map() });
+    hoverWords(null);
+    closeInsightMenu();
     chatThread.replaceChildren();
     chatInput.replaceChildren();
     marksSvg.replaceChildren();
@@ -190,8 +197,8 @@ async function refreshArtefactList() {
     // A list that won't load leaves the open Artefact usable; the next refresh tries again.
 }
 
-/** Show a Thread from the server: { threadId, photo, turns, marks } (a ThreadView, lib/api.mjs). */
-function showThread({ threadId, photo, turns, marks }) {
+/** Show a Thread from the server: { threadId, photo, turns, marks, insights } (a ThreadView, lib/api.mjs). */
+function showThread({ threadId, photo, turns, marks, insights }) {
     clearPage();
     Object.assign(state, { threadId, photo });
     chatInput.dataset.placeholder = 'What can you see? Circle a place with the brush, then drag the circle in here.';
@@ -213,6 +220,7 @@ function showThread({ threadId, photo, turns, marks }) {
         state.marks.set(m.id, m);
         drawMark(m);
     }
+    for (const i of insights) state.insights.set(i.id, i);
     for (const t of turns) renderTurn(t, t.author === 'user' ? 'turn--user' : 'turn--ai', { scroll: false });
     chatThread.lastElementChild?.scrollIntoView({ block: 'end' });
 }
@@ -248,17 +256,36 @@ function linkHover(el, id) {
     el.addEventListener('pointerleave', () => markEl(id)?.classList.remove('is-hot'));
 }
 
-// Hovering a turn lights up every circle in it: the marks it made and those it references.
-// Found afresh from what is under the pointer, so a turn taken off the page can't stay lit.
-let hoveredTurn = null;
-function lightTurn(turn) {
-    if (turn === hoveredTurn) return;
-    hoveredTurn = turn;
-    marksSvg.querySelectorAll('.is-in-turn').forEach((g) => g.classList.remove('is-in-turn'));
-    turn?.querySelectorAll('[data-mark-id]').forEach((el) => markEl(el.dataset.markId)?.classList.add('is-in-turn'));
+// Hovering words (an Insight, or a turn) lights up every circle of their turn, the marks it made
+// and those it references, and draws a Pointer to each. Found afresh from what is under the
+// pointer, so words taken off the page can't stay lit.
+let hoveredWords = null;
+
+function turnCircles(words) {
+    const inline = words.closest('#chat-thread > li').querySelectorAll('[data-mark-id]');
+    const ids = new Set([...inline].map((el) => el.dataset.markId));
+    return [...ids].map(markEl).filter(Boolean);
 }
-document.addEventListener('pointerover', (e) => lightTurn(e.target.closest('#chat-thread > li')));
-document.documentElement.addEventListener('pointerleave', () => lightTurn(null));
+
+function pointFrom(words) {
+    const rims = turnCircles(words).map((g) => g.querySelector('.mark--line'));
+    drawPointers(words, rims, viewport);
+}
+
+function hoverWords(words) {
+    if (words === hoveredWords) return;
+    hoveredWords = words;
+    marksSvg.querySelectorAll('.is-in-turn').forEach((g) => g.classList.remove('is-in-turn'));
+    clearPointers();
+    if (!words) return;
+    turnCircles(words).forEach((g) => g.classList.add('is-in-turn'));
+    pointFrom(words);
+}
+document.addEventListener('pointerover', (e) => hoverWords(e.target.closest('.insight') ?? e.target.closest('#chat-thread > li')));
+document.documentElement.addEventListener('pointerleave', () => hoverWords(null));
+for (const moved of ['scroll', 'resize']) {
+    window.addEventListener(moved, () => hoveredWords && pointFrom(hoveredWords), true);
+}
 
 function toPhotoPoint(e) {
     const rect = marksSvg.getBoundingClientRect();
@@ -430,14 +457,55 @@ function readMessage() {
     return text.replace(/ /g, ' ').trim();
 }
 
-// A sent turn: its words, with each mark as an inline circle where its author put it.
+// A turn's words, with each mark as an inline circle where its author put it, and each Insight
+// as one highlighted span. Spans count characters of the turn's text as [...text] does.
+function fillTurn(li, turn) {
+    const insights = [...state.insights.values()].filter((i) => i.turn === turn.n);
+    const insightAt = (pos) => insights.find((i) => i.start <= pos && pos < i.end);
+    const spans = new Map();
+    const placeAt = (pos, node) => {
+        const insight = insightAt(pos);
+        if (insight && !spans.has(insight)) {
+            const span = document.createElement('mark');
+            span.className = `insight insight--${insight.author}`;
+            span.dataset.insightId = insight.id;
+            li.appendChild(span);
+            spans.set(insight, span);
+        }
+        (spans.get(insight) ?? li).appendChild(node);
+    };
+
+    li.replaceChildren();
+    let pos = 0;
+    for (const [i, piece] of turn.text.split(/\{([^{}]+)\}/).entries()) {
+        if (i % 2) {
+            placeAt(pos, inlineMark(piece, { editable: false }));
+            pos += tagLength(piece);
+            continue;
+        }
+        const chars = [...piece];
+        for (let from = 0, to = 1; to <= chars.length; to++) {
+            if (to < chars.length && insightAt(pos + to) === insightAt(pos + from)) continue;
+            placeAt(pos + from, document.createTextNode(chars.slice(from, to).join('')));
+            from = to;
+        }
+        pos += chars.length;
+    }
+}
+
+const tagLength = (id) => [...`{${id}}`].length;
+
+// A saved turn on the page: its phrases can be kept.
+function registerTurn(li, turn) {
+    li.dataset.turn = turn.n;
+    state.turns.set(turn.n, { turn, li });
+}
+
 function renderTurn(turn, className, { scroll = true } = {}) {
     const li = document.createElement('li');
     li.className = className;
-    for (const [i, piece] of turn.text.split(/\{([^{}]+)\}/).entries()) {
-        if (i % 2) li.appendChild(inlineMark(piece, { editable: false }));
-        else if (piece) li.appendChild(document.createTextNode(piece));
-    }
+    fillTurn(li, turn);
+    if (turn.n) registerTurn(li, turn);
     chatThread.appendChild(li);
     if (scroll) li.scrollIntoView({ block: 'end', behavior: 'smooth' });
     return li;
@@ -499,6 +567,7 @@ async function send() {
             state.marks.set(m.id, m);
             setDraft(m.id, false);
         }
+        registerTurn(userLi, userTurn);
         refreshArtefactList(); // a saved turn makes this Artefact the most recently used
     } else {
         // Nothing of this exchange is kept: the message goes back in the box to send again.
@@ -525,6 +594,140 @@ async function send() {
     renderTurn(turn, 'turn--ai');
     setStatus('');
 }
+
+// ---------- Insights: highlighting a phrase keeps it ----------
+
+// How many characters of a turn's text some of its rendering stands for.
+function textLength(node) {
+    if (node.nodeType === Node.TEXT_NODE) return [...node.textContent].length;
+    if (node.dataset?.markId) return tagLength(node.dataset.markId);
+    return [...node.childNodes].reduce((sum, child) => sum + textLength(child), 0);
+}
+
+// The part of a selection that falls in one turn, as a span of its text without the spaces at
+// either end, or null if there are no words in it.
+function spanIn({ turn, li }, selected) {
+    if (!selected.intersectsNode(li)) return null;
+    const part = document.createRange();
+    part.selectNodeContents(li);
+    if (selected.compareBoundaryPoints(Range.START_TO_START, part) > 0) part.setStart(selected.startContainer, selected.startOffset);
+    if (selected.compareBoundaryPoints(Range.END_TO_END, part) < 0) part.setEnd(selected.endContainer, selected.endOffset);
+    const before = document.createRange();
+    before.selectNodeContents(li);
+    before.setEnd(part.startContainer, part.startOffset);
+
+    const chars = [...turn.text];
+    let start = textLength(before.cloneContents());
+    let end = start + textLength(part.cloneContents());
+    while (start < end && !chars[start].trim()) start++;
+    while (start < end && !chars[end - 1].trim()) end--;
+    const words = chars.slice(start, end).join('').replace(/\{[^{}]+\}/g, '').trim();
+    return words ? { turn: turn.n, start, end, author: turn.author } : null;
+}
+
+function refreshTurn(n) {
+    const shown = state.turns.get(n);
+    if (!shown) return;
+    hoverWords(null); // what was hovered is about to be replaced
+    marksSvg.querySelectorAll('.is-hot').forEach((g) => g.classList.remove('is-hot'));
+    fillTurn(shown.li, shown.turn);
+}
+
+function showInsight(insight) {
+    state.insights.set(insight.id, insight);
+    refreshTurn(insight.turn);
+}
+
+function hideInsight(insight) {
+    state.insights.delete(insight.id);
+    refreshTurn(insight.turn);
+}
+
+// The highlight shows at once, and is taken back if the server can't keep it.
+async function keepInsight(span) {
+    const { threadId } = state;
+    const insight = { id: crypto.randomUUID(), ...span, saving: true };
+    showInsight(insight);
+    setStatus('');
+    const { id, turn, start, end } = insight;
+    const res = await callServer('POST', '/api/insight', JSON.stringify({ id, threadId, turn, start, end }), {
+        'Content-Type': 'application/json',
+    });
+    insight.saving = false;
+    if (res.ok) return;
+    setStatus(`The phrase was not kept. ${res.error}`, true);
+    if (state.threadId === threadId) hideInsight(insight);
+}
+
+async function removeInsight(insight) {
+    const { threadId } = state;
+    hideInsight(insight);
+    const res = await callServer('DELETE', `/api/insight?id=${encodeURIComponent(insight.id)}`);
+    if (res.ok || res.status === 404) return;
+    setStatus(`The Insight was not removed. ${res.error}`, true);
+    if (state.threadId === threadId) showInsight(insight);
+}
+
+function closeInsightMenu() {
+    insightMenu.hidden = true;
+}
+
+(function highlighting() {
+    let selecting = false;
+    let highlighted = false; // the click that ends a highlight is not a click on an Insight
+    let menuInsight = null;
+
+    chatThread.parentElement.addEventListener('mousedown', (e) => {
+        selecting = e.button === 0;
+        highlighted = false;
+    });
+
+    document.addEventListener('mouseup', () => {
+        if (!selecting) return;
+        selecting = false;
+        const sel = window.getSelection();
+        if (sel.isCollapsed || !sel.rangeCount) return;
+        highlighted = true;
+        // Firefox can split a selection at each circle: take it from its first part to its last.
+        const selected = sel.getRangeAt(0).cloneRange();
+        const last = sel.getRangeAt(sel.rangeCount - 1);
+        selected.setEnd(last.endContainer, last.endOffset);
+        const spans = [...state.turns.values()].map((shown) => spanIn(shown, selected)).filter(Boolean);
+        sel.removeAllRanges();
+        if (!spans.length) return;
+        if (spans.length > 1) {
+            setStatus('Highlight words in one turn at a time.', true);
+            return;
+        }
+        const [span] = spans;
+        if ([...state.insights.values()].some((i) => i.turn === span.turn && i.start < span.end && i.end > span.start)) {
+            setStatus('Some of those words are already kept.', true);
+            return;
+        }
+        keepInsight(span);
+    });
+
+    chatThread.addEventListener('click', (e) => {
+        const insight = state.insights.get(e.target.closest('.insight')?.dataset.insightId);
+        if (!insight || insight.saving || highlighted || e.target.closest('.inline-mark')) return;
+        menuInsight = insight;
+        insightMenu.style.left = `${e.clientX + 4}px`;
+        insightMenu.style.top = `${e.clientY + 4}px`;
+        insightMenu.hidden = false;
+    });
+
+    document.getElementById('insight-menu--remove').addEventListener('click', () => {
+        closeInsightMenu();
+        removeInsight(menuInsight);
+    });
+
+    document.addEventListener('pointerdown', (e) => {
+        if (!insightMenu.contains(e.target)) closeInsightMenu();
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeInsightMenu();
+    });
+})();
 
 watchSession({
     onSignedIn: () => openSaved(),

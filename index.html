@@ -59,40 +59,6 @@
                     <span class="tooltip--text">Open tutorial</span>
                 </button>
             </header>
-            <menu class="color-picker" hidden>
-                <h5></h5>
-                <div class="color-picker--swatch" data-color="sunshine">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="#ffffc7">
-                        <rect x="1" y="1" width="20" height="20" rx="4" stroke="#cbcbcb" />
-                    </svg>Sunshine
-                </div>
-                <div class="color-picker--swatch" data-color="lightgreen">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="#a5d5ac">
-                        <rect x="1" y="1" width="20" height="20" rx="4" stroke="#cbcbcb" />
-                    </svg>Light green
-                </div>
-                <div class="color-picker--swatch" data-color="lavender">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="#c4bbfc">
-                        <rect x="1" y="1" width="20" height="20" rx="4" stroke="#cbcbcb" />
-                    </svg>Lavender
-                </div>
-                <div class="color-picker--swatch" data-color="lightsalmon">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="#f2ba86">
-                        <rect x="1" y="1" width="20" height="20" rx="4" stroke="#cbcbcb" />
-                    </svg>Salmon
-                </div>
-                <div class="color-picker--swatch" data-color="orange">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="#DA7F51">
-                        <rect x="1" y="1" width="20" height="20" rx="4" stroke="#cbcbcb" />
-                    </svg>Tomato
-                </div>
-                <div class="color-picker--swatch color-picker--swatch__none" data-color="none">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none">
-                        <rect x="1" y="1" width="20" height="20" rx="4" stroke="#cbcbcb" />
-                        <line x1="3" y1="19" x2="19" y2="3" stroke="#c0392b" stroke-width="1.5" />
-                    </svg>None
-                </div>
-            </menu>
             <section aria-label="Chat thread" id="window--chat-thread">
                 <ol id="chat-thread"></ol>
             </section>
@@ -142,6 +108,11 @@
             </div>
         </section>
     </main>
+
+    <!-- Shown on clicking an Insight (conversation.js) -->
+    <menu id="insight-menu" hidden>
+        <li><button type="button" id="insight-menu--remove">Remove this Insight</button></li>
+    </menu>
 </body>
 
 </html>

@@ -1,4 +1,4 @@
-// The dev server also answers /api/artefact (POST, GET), /api/artefacts and /api/turn with the same handlers Vercel runs
+// The dev server also answers /api/artefact (POST, GET), /api/artefacts, /api/turn and /api/insight (POST, DELETE) with the same handlers Vercel runs
 // (lib/http.mjs), so `npm run dev` is the whole app locally. Keys come from .env, and sign-in
 // goes to the Supabase project named there.
 //   npm run dev              uses the real model (paid)
@@ -6,7 +6,7 @@
 
 import { defineConfig, loadEnv } from "vite";
 
-const ROUTES = { "POST /api/artefact": "handleUpload", "GET /api/artefact": "handleOpen", "GET /api/artefacts": "handleList", "POST /api/turn": "handleTurn" };
+const ROUTES = { "POST /api/artefact": "handleUpload", "GET /api/artefact": "handleOpen", "GET /api/artefacts": "handleList", "POST /api/turn": "handleTurn", "POST /api/insight": "handleKeep", "DELETE /api/insight": "handleRemove" };
 
 function apiRoutes() {
   return {

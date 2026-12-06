@@ -67,12 +67,12 @@ How the checks work, and their limits:
 Both run in `npm test`, with no Supabase project and no model spend. The saving schema (`supabase/migrations/`) runs in PGlite (Postgres in WebAssembly), on a small stand-in for the parts of Supabase it relies on (`lib/testing/supabase-shim.sql`: the anon and authenticated roles, `auth.uid()` from the JWT claims, storage objects). Every call runs as one invited tester, so row-level security applies as it does behind Supabase. Not covered: Supabase's own HTTP layer, the thin transport in `lib/supabase.mjs`, and real tokens; `npm run dev:offline` exercises the transport in the browser (below).
 
 - **Database** (`lib/db.test.mjs`, ticket 06):
-  - A tester cannot read another tester's Artefacts, images, Threads, turns, marks or photos.
-  - A tester cannot add turns or marks to another tester's Thread, through the save function or directly, and cannot change a mark.
+  - A tester cannot read another tester's Artefacts, images, Threads, turns, marks, Mark References or photos.
+  - A tester cannot add turns or marks to another tester's Thread, through the save function or directly, cannot change a mark, and cannot reference one.
   - An anonymous visitor reads nothing and can call none of the functions.
   - A turn pointing at a mark that is not on its Artefact is refused, and nothing of it is saved.
   - Opening a Thread gives its turns in order, and every mark with who made it, in which Thread and turn.
-- **Endpoints** (`lib/api.test.mjs`, tickets 05 to 08), with a stand-in model and the test database:
+- **Endpoints** (`lib/api.test.mjs`, tickets 05 to 09), with a stand-in model and the test database:
   - Upload: a photo of any format comes back as a JPEG capped at 1024 px, saved as a new Artefact with an empty Thread; the Anatomy is never sent to the page. The stored Anatomy has continuity made two-way. A file that isn't an image is refused before the model is called. An Anatomy reply that isn't one comes back as a visible error, and nothing is saved.
   - An unsigned request (upload, open or turn) is refused, with no model call and nothing saved.
   - fCrit's new-mark boxes are saved as its circles, a little larger than the box, inline where it put them.
@@ -83,12 +83,14 @@ Both run in `npm test`, with no Supabase project and no model spend. The saving 
   - A tester cannot take a turn in, or open, another tester's Thread.
   - The daily turn limit (07), with a test clock: the 41st fCrit turn of the day gets "Let's pick this up tomorrow" (429), with no model call and nothing saved; the 40th is still answered. The count starts again at midnight in New York, checked on an ordinary day and on both days the clocks change. Only the tester's own fCrit turns count: their messages and other testers' turns don't.
   - Coming back (08): the Artefact list holds only the tester's own Artefacts, most recently used first (the latest turn, or the upload if there is none), and is empty for a new tester. Opening an older Artefact by its Thread shows its photo, turns and circles, without the Anatomy. A new message continues that Thread: fCrit sees its earlier turns, and the Artefact moves to the top of the list. Sign-in opens the most recently used Artefact, not the newest upload. Another tester's Thread can't be opened (404), an id that isn't one is refused (400), and an unsigned request gets 401.
+  - Mark References (09): an existing circle in a message, or an existing tag in fCrit's reply, is saved as a Mark Reference and makes no new mark, from the same Thread or another. A turn mentioning a circle twice references it once, and a circle the turn makes is not a reference. The mark keeps its author, Thread and making turn. An existing circle sent as a new one is refused.
 
 The interface is checked by Val in the browser:
 
 - `npm run dev:offline` runs the whole page with no Supabase project and the free stand-in model. A local Supabase stand-in (`scripts/stand-in-supabase.mjs`) runs the real migrations in PGlite. Sign in as ann@example.com or ben@example.com with the code 123456; any other email is refused as uninvited. Nothing is kept after it stops.
 - `npm run dev:stand-in` uses the Supabase project in `.env` with the stand-in model; `npm run dev` uses the real model.
 - The Artefact list across the top of the Insight Canvas holds placeholder tiles, most recently used first, labelled with the day each was last used, with the open one highlighted. Clicking a tile opens that Artefact; with an unsent message, or while fCrit is answering, it says why it waits instead. The toggle collapses the list to its button.
+- Hovering a turn lights up every circle in it, both those it made and those it references. Hovering one inline circle makes that one stand out.
 - With the stand-in model, a message containing "bad tag" or "bad json" shows the error.
 
 ## Recall test (ADR 0001) (done: `scripts/recall-test.mjs`)

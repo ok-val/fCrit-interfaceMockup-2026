@@ -389,7 +389,7 @@ async function send() {
     const message = readMessage();
     if (!message) return;
 
-    chatThread.querySelectorAll('.turn--error').forEach((li) => li.remove());
+    chatThread.querySelectorAll('.turn--error, .turn--unsaved').forEach((li) => li.remove());
     const used = [...message.matchAll(/\{([^{}]+)\}/g)].map((m) => m[1]);
     const madeNow = [...new Set(used)].filter((id) => state.marks.get(id)?.turn === null);
 
@@ -423,6 +423,12 @@ async function send() {
         // Nothing of this exchange is kept: the message goes back in the box to send again.
         userLi.remove();
         chatInput.replaceChildren(...draft);
+    }
+    if (res.status === 429) {
+        // The daily turn limit: fCrit says so in its own voice. Nothing was saved, so the line
+        // goes on the next send or reload, and the message waits in the box for tomorrow.
+        renderTurn({ text: res.error }, 'turn--ai turn--unsaved');
+        return;
     }
     if (!res.ok) {
         // If fCrit's reply could not be used, the user's words stay saved and they can write again.

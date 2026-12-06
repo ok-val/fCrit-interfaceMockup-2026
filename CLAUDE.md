@@ -1,7 +1,7 @@
 ## Project
 
 - Domain language: `GLOSSARY.md`. Decisions: `docs/adr/`. Tests and scenarios: `docs/test-plan.md`. Spec and tickets: `.scratch/fcrit-product/`.
-- Every paid model run: state the expected cost and get the owner's approval first.
+- Every paid model run: state the expected cost and get Val's approval first.
 - `.references/` is copyrighted source material: keep it out of git, and paraphrase it with a page citation.
 - `test-images/` is private test data. Send the model only the photos; `info.json` and `answer-key.md` stay local.
 

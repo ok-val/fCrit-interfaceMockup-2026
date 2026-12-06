@@ -11,6 +11,7 @@
     "snapshot": "node scripts/snapshot.mjs",
     "snapshot-check": "node --env-file-if-exists=.env scripts/snapshot-check.mjs",
     "scenarios": "node --env-file-if-exists=.env scripts/engine-scenarios.mjs",
+    "recall": "node --env-file-if-exists=.env scripts/recall-test.mjs",
     "test": "node --test \"lib/**/*.test.mjs\"",
     "check": "npm run build && npm test",
     "prepare": "git config core.hooksPath .githooks || true",

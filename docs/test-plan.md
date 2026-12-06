@@ -72,7 +72,7 @@ Both run in `npm test`, with no Supabase project and no model spend. The saving 
   - An anonymous visitor reads nothing and can call none of the functions.
   - A turn pointing at a mark that is not on its Artefact is refused, and nothing of it is saved.
   - Opening a Thread gives its turns in order, and every mark with who made it, in which Thread and turn.
-- **Endpoints** (`lib/api.test.mjs`, tickets 05 and 06), with a stand-in model and the test database:
+- **Endpoints** (`lib/api.test.mjs`, tickets 05 to 07), with a stand-in model and the test database:
   - Upload: a photo of any format comes back as a JPEG capped at 1024 px, saved as a new Artefact with an empty Thread; the Anatomy is never sent to the page. The stored Anatomy has continuity made two-way. A file that isn't an image is refused before the model is called. An Anatomy reply that isn't one comes back as a visible error, and nothing is saved.
   - An unsigned request (upload, open or turn) is refused, with no model call and nothing saved.
   - fCrit's new-mark boxes are saved as its circles, a little larger than the box, inline where it put them.
@@ -81,7 +81,7 @@ Both run in `npm test`, with no Supabase project and no model spend. The saving 
   - A malformed reply, or one with a tag that resolves to nothing, saves nothing for fCrit's turn and returns a visible error. The user's turn is kept.
   - These are refused before anything is saved: a message pointing at a mark that is neither on the Artefact nor sent with it, a circle sent but not placed in the message, and a request that isn't a turn request.
   - A tester cannot take a turn in, or open, another tester's Thread.
-- Still to add: the daily limit (07).
+  - The daily turn limit (07), with a test clock: the 41st fCrit turn of the day gets "Let's pick this up tomorrow" (429), with no model call and nothing saved; the 40th is still answered. The count starts again at midnight in New York, checked on an ordinary day and on both days the clocks change. Only the tester's own fCrit turns count: their messages and other testers' turns don't.
 
 The interface is checked by the owner in the browser:
 

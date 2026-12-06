@@ -89,18 +89,18 @@ The interface is checked by the owner in the browser:
 - `npm run dev:stand-in` uses the Supabase project in `.env` with the stand-in model; `npm run dev` uses the real model.
 - With the stand-in model, a message containing "bad tag" or "bad json" shows the error.
 
-## Recall test (ADR 0001)
+## Recall test (ADR 0001) (done: `scripts/recall-test.mjs`)
 
 Whether the model uses entries from anywhere in the knowledge base, not just its start and end, when the whole of it is in the prompt.
 
 **Runner: `scripts/recall-test.mjs`** (`npm run recall`), logic in `lib/recall.mjs` (tested in `npm test`), probes in `scripts/recall-probes.json`, results in `docs/recall-test/` (`summary.md`, `results.json`). `--count` and `--estimate` are free.
 
-- Probes: one per entry (90). Each is a designer's description of something seen in a form, without the entry's term or its Plain/Expert wordings. The model replies with the term of the entry that names it, and a hit is an exact match. The owner read the probes before the run.
+- Probes: one per entry (90). Each is a designer's description of something seen in a form, without the entry's term or its Plain/Expert wordings. The model replies with the term of the entry that names it, and a hit is an exact match of the term, ignoring case, bold and a trailing full stop. The owner read the probes before the run.
 - In-prompt: the whole knowledge base in three orders, with the thirds rotated (A = 1,2,3; B = 2,3,1; C = 3,1,2). Every entry sits once at the start, once in the middle and once at the end. Every probe runs against every order (270 calls), and each order is one cached prefix. Headings and section notes are dropped, so every order reads alike.
 - Baseline (ideal retrieval): the correct entry plus two neighbours either side in file order, or the nearest four at the ends of the file (90 calls).
 - Passes if no position is more than 5 points below the baseline.
 
-**Run (2026-12-06): passes.** Knowledge base 7,799 tokens. Hit rate 100% in the baseline and at the start, middle and end: every one of the 360 calls named the right entry. $1.054 actual (estimate $1.12 to $3.64), about 20 output tokens a call. ADR 0001 is accepted. Limit: both conditions hit the ceiling, so the test shows no loss from position at this size, but it cannot measure a small one. The ten pairs that share ground in the knowledge base (ticket 04) were all told apart. Re-run whenever the knowledge base grows: move `docs/recall-test/results.json` aside first, since `--run` skips calls already saved, and add probes for any new entries.
+**Run (2026-12-06): passes.** Knowledge base 7,799 tokens as a file; the entries alone, as sent, are 7,352. The system prompt was a short recall-only instruction, not the engine's. Hit rate 100% in the baseline and at the start, middle and end: every one of the 360 calls named the right entry. $1.054 actual (estimate $1.12 to $3.64), about 20 output tokens a call. ADR 0001 is accepted. Limit: both conditions hit the ceiling, so the test shows no loss from position at this size, but it cannot measure a small one. The ten pairs that share ground in the knowledge base (ticket 04) were all told apart. Re-run whenever the knowledge base grows: move `docs/recall-test/results.json` aside first, since `--run` skips calls already saved, and add probes for any new entries. Baseline prompts were sent for caching in this run; the script no longer does, so a re-run costs slightly less.
 
 ## Canvas Snapshot rendering (done: `scripts/snapshot-check.mjs`)
 

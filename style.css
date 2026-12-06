@@ -693,10 +693,17 @@ button {
     stroke-opacity: 0.6;
 }
 
-.mark.is-hot .mark--line {
+/* Its turn is hovered */
+.mark.is-in-turn .mark--line {
     stroke-width: 5px;
 }
 
+/* Its own inline circle is hovered: stands out among its turn's others */
+.mark.is-hot .mark--line {
+    stroke-width: 7px;
+}
+
+.mark.is-in-turn .mark--halo,
 .mark.is-hot .mark--halo {
     stroke-opacity: 1;
 }

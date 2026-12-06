@@ -248,6 +248,18 @@ function linkHover(el, id) {
     el.addEventListener('pointerleave', () => markEl(id)?.classList.remove('is-hot'));
 }
 
+// Hovering a turn lights up every circle in it: the marks it made and those it references.
+// Found afresh from what is under the pointer, so a turn taken off the page can't stay lit.
+let hoveredTurn = null;
+function lightTurn(turn) {
+    if (turn === hoveredTurn) return;
+    hoveredTurn = turn;
+    marksSvg.querySelectorAll('.is-in-turn').forEach((g) => g.classList.remove('is-in-turn'));
+    turn?.querySelectorAll('[data-mark-id]').forEach((el) => markEl(el.dataset.markId)?.classList.add('is-in-turn'));
+}
+document.addEventListener('pointerover', (e) => lightTurn(e.target.closest('#chat-thread > li')));
+document.documentElement.addEventListener('pointerleave', () => lightTurn(null));
+
 function toPhotoPoint(e) {
     const rect = marksSvg.getBoundingClientRect();
     return {

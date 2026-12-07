@@ -22,6 +22,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { normalisePhoto } from "../lib/photo.mjs";
 import { buildTurnRequest, runTurn } from "../lib/engine.mjs";
+import { settle } from "../lib/disagreements.mjs";
 import { checkTurn } from "../lib/turn-checks.mjs";
 import { DEFAULT_MODEL, priceFor, dollars, createModelClient } from "../lib/model.mjs";
 
@@ -217,9 +218,9 @@ for (const { id, n } of turns) {
   }
   const input = await inputFor(id, n);
   const started = Date.now();
-  let reply, error = null, usage, model = MODEL, snapshot;
+  let result, reply, error = null, usage, model = MODEL, snapshot;
   try {
-    const result = await runTurn(client, input, { model: MODEL, effort: EFFORT });
+    result = await runTurn(client, input, { model: MODEL, effort: EFFORT });
     ({ usage, model, snapshot } = result);
     reply = JSON.stringify(result.tagged);
   } catch (err) {
@@ -251,11 +252,13 @@ for (const { id, n } of turns) {
     width: input.photo.width,
     height: input.photo.height,
     expect: s.expect ?? "",
+    pieces: Object.fromEntries(input.anatomy.pieces.map((p) => [p.id, p.name])),
     // Marks with their Snapshot tags; texts keep {markId}, which the review page draws as tags.
     marks: tags.map(({ tag, id: markId, cx, cy, r, author, turn }) => ({ tag, id: markId, cx, cy, r, author, turn })),
     thread: input.thread,
     message: input.message,
     reply: replyObject(reply),
+    claims: result ? settle(input.anatomy, [], result.turn.heard, { circled: input.marks.some((m) => m.turn === input.thread.length + 1) }) : null,
     error,
     checks,
     model,

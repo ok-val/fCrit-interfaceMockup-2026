@@ -86,6 +86,13 @@ function withChips(text, r, fromReply) {
 
 const mark = (ok) => (ok === true ? `<span class="ok">✓</span>` : ok === false ? `<span class="no">✗</span>` : `<span class="na">–</span>`);
 
+// What the turn would save about the Anatomy (lib/disagreements.mjs).
+function claimText(c, r) {
+  const [a, b] = c.pieces.map((id) => r.pieces[id]);
+  const what = c.kind === "join" ? `${a} and ${b} are ${c.one ? "one" : "separate"}` : `${a} ${c.kind === "name" ? "is also called" : "is"} "${c.words}"`;
+  return `${what} (${c.settled ? (c.kind === "name" ? "both names kept" : "the user's reading replaces fCrit's") : "disputed: fCrit keeps its reading"})`;
+}
+
 function cell(r) {
   if (!r) return `<div class="cell empty">not run yet</div>`;
   const v = load(r);
@@ -103,6 +110,7 @@ function cell(r) {
     ${reply}
     ${r.reply && r.error ? `<div class="error">${esc(r.error)}</div>` : ""}
     <ul class="checks">${r.checks.map((c) => `<li>${mark(c.ok)} ${esc(c.check)} <span class="meta">${esc(c.detail)}</span></li>`).join("")}</ul>
+    ${r.claims ? `<div class="expect">Saved about the Anatomy: ${r.claims.length ? r.claims.map((c) => esc(claimText(c, r))).join("; ") : "nothing"}</div>` : ""}
     <div class="expect">Looking for: ${esc(r.expect)}</div>
     <div class="verdict">
       <label><input type="radio" name="${esc(key(r))}" value="pass" ${v.verdict === "pass" ? "checked" : ""}> pass</label>

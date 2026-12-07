@@ -10,7 +10,7 @@
 - [x] fCrit's turns that mention an existing tag are saved as Mark References.
 - [x] Hovering a turn shows both the marks it made and the marks it references.
 - [x] A mark's author and making turn never change when it is referenced.
-- [ ] Apply the migration on Supabase (`supabase/migrations/20261206180000_mark_references.sql`).
+- [x] Apply the migration on Supabase (`supabase/migrations/20261206180000_mark_references.sql`).
 
 ## Comments
 

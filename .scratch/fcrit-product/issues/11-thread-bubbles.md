@@ -10,7 +10,7 @@
 - [x] Bubbles can be dragged, and their positions survive a reload.
 - [x] A collapsed bubble lists its Insights; an expanded bubble shows its turns.
 - [x] Hovering in either state draws the right Pointers.
-- [ ] Apply the migration on Supabase (`supabase/migrations/20261207120000_threads.sql`).
+- [x] Apply the migration on Supabase (`supabase/migrations/20261207120000_threads.sql`).
 
 ## Comments
 

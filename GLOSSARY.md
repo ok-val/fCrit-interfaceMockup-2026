@@ -37,7 +37,7 @@ One conversation between the user and the AI interlocutor. It belongs to the who
 _Avoid_: Session, chat, visit
 
 **Timeline**:
-An optional filter over the **Insight Canvas** by time: scrubbing it shows the marks, Insights and Threads as they stood at a given point, or everything at once. It steps by day, through days with activity only, and each step shows everything that existed by the end of that day. Empty days are skipped, so a chair picked up again after months is one step away. It steps by day, not by Thread, because a Thread can be picked up again months later and so has no single time of its own. It is never needed to find or continue a Thread.
+An optional filter over the **Insight Canvas** by time: a window with a start day and an end day, or everything at once. The window shows what was made or returned to in it: an **Artefact Mark** if it was drawn or pointed at again (a **Mark Reference**), a **Thread** if it has any turn then, and an **Insight** only if it was kept then. Keeping counts as returning, so an Insight kept in the window brings its Thread and its turn's marks with it. A collapsed Thread lists only the Insights kept in the window, but an opened one always shows its whole conversation. Adding anything (a turn, an Insight, a Thread) returns to showing everything. A window starting on the first day shows the canvas as it stood at the end day. It steps by day, through days with activity only. It shows how much was done on each day. Empty stretches are squeezed to a narrow gap, so a chair picked up again after months is one step away. It steps by day, not by Thread, because a Thread can be picked up again months later and so has no single time of its own. It is never needed to find or continue a Thread.
 _Avoid_: History, log
 
 **Insight Canvas**:
@@ -95,7 +95,7 @@ A plain curved line from words (an Insight or a turn) to the rim of an **Artefac
 _Avoid_: Line, connector, arrow
 
 **Canvas Snapshot**:
-What the AI interlocutor sees of the **Insight Canvas** on its turn. It is one image of the **Artefact** with every visible **Artefact Mark** drawn on it, each mark carrying a short tag (M1, M2…) as a badge on its own rim. With the image comes a text list keyed by those tags: each mark's author, the Thread and turn that made it, and its Insights. Coordinates stay on the server and are used only for drawing.
+What the AI interlocutor sees of the **Insight Canvas** on its turn. It is one image of the **Artefact** with every **Artefact Mark** drawn on it, whatever the **Timeline**'s window, each mark carrying a short tag (M1, M2…) as a badge on its own rim. With the image comes a text list keyed by those tags: each mark's author, the Thread and turn that made it, and its Insights. Coordinates stay on the server and are used only for drawing.
 _Avoid_: Screenshot, canvas state, image (alone)
 
 **Mark Reference**:

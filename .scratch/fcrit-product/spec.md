@@ -82,8 +82,8 @@ A small invited group of designers signs in by email, uploads a photo of an Arte
 52. As a designer, I want Pointers to appear only on hover and in one plain style, so that the canvas stays calm at rest.
 53. As a designer, I want to start several Threads on one Artefact, so that I can follow different lines of looking.
 54. As a designer, I want to continue any Thread at any time, even months later, so that my looking can resume where it stopped.
-55. As a designer, I want to scrub a Timeline that steps by day through days with activity, so that I can see the canvas as it stood at any point.
-56. As a designer returning after months, I want the Timeline to skip empty days, so that my last session is one step away.
+55. As a designer, I want to set a window of time on the Timeline (a month, or any stretch of days), so that I can see what I was looking at then, including older circles and Threads I returned to.
+56. As a designer returning after months, I want the Timeline to show how much I did each day and to squeeze empty stretches, so that my last session is one step away.
 57. As a designer, I want the Timeline to be optional, so that I never need it to find or continue a Thread.
 58. As a designer, I want the canvas never to show what only fCrit sees, so that everything on it is understanding we share.
 
@@ -119,7 +119,7 @@ A small invited group of designers signs in by email, uploads a photo of an Arte
   ```
 
   Each stored piece can also hold the user's reading and the user's own name for it, with fCrit's original reading kept underneath. The script showed `merges_with` is not always reciprocal; the stored form should make it symmetric.
-- **Canvas Snapshot renderer**: draws every visible Artefact Mark as a soft circle on the photo, each with a short tag (M1, M2…) as a badge on its rim, and builds the text list keyed by those tags (each mark's author, the Thread and turn that made it, its Insights). Coordinates stay on the server.
+- **Canvas Snapshot renderer**: draws every Artefact Mark as a soft circle on the photo, each with a short tag (M1, M2…) as a badge on its rim, and builds the text list keyed by those tags (each mark's author, the Thread and turn that made it, its Insights). Coordinates stay on the server.
 - **Engine**: builds one fCrit turn. The instructions state rules in plain words with no sample dialogue (ADR 0004): the six Moves with their purposes and conditions, at most one question per turn, Ground before Reframe, the Answer boundary (answer shared knowledge, hand back interpretation and judgement with a foothold, one observation when stuck), how firmly to speak of a piece at each level, disagreements settled by level, recast rather than correct, no style labels, mark only in relation to what the user is attending to. The whole knowledge base sits in the cached part of the prompt (ADR 0001, accepted after the recall test). Per turn it adds the stored Anatomy as text, the Canvas Snapshot image and list, the Thread so far, and the user's message with its inline marks. The **Formal Reading** is composed fresh on every turn and never stored.
 - **Turn endpoint**: the Vercel function a signed-in designer calls to send a message. It checks the invite (via the session), counts that user's fCrit turns since midnight against the daily limit, saves the user's turn and marks, calls the engine, validates the reply, turns new-mark boxes into soft circles a little larger than the box, saves fCrit's turn and marks, and returns the turn.
 - **Interface**: the Insight Canvas with the Artefact, circles, Thread bubbles (collapsible to their Insight list), inline marks in messages, highlighting to keep, Pointers on hover, and the Timeline.

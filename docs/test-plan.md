@@ -60,6 +60,15 @@ How the checks work, and their limits:
 - The owner's pass or fail per turn (2026-12-02): **36 of 36 passed**, verdicts in `test-images/engine-scenarios/out/engine-verdicts.json` (local). Of the turns pointed to above: the two-question turns (poster-0001:7, painting-0001:7) are "one questioning intention split into two steps, appropriate if anything", which refined the rule (below). Scenario 9's Ground moves passed, so Grounding the user's word before Comparing is acceptable there. The wrong-part-name turns, chair-0004:4, chair-0020:7 and the repeated openings all passed.
 - Rule refined (GLOSSARY, Move, 2026-12-02): a turn carries at most one *questioning intention*, which may take more than one question when each is a step toward the same thing. Questions with different intentions in one turn are what to avoid. The check now passes a turn with one question or none, and leaves a turn with more to the owner. Instructions updated to match; no re-run, since the owner already passed the two turns this concerns.
 
+**Third run (2026-12-07, scenarios 7 and 8 only, ticket 13): 8 turns, $0.209 actual** (estimate $0.35 to $0.53). It followed fCrit's new instructions on Anatomy disagreements, and the review page now shows what each turn would save.
+
+- Automatic checks: no failures. Three scenario 7 turns ask two questions ("Where…? Could you circle…?"), left to Val.
+- Scenario 8: all four accept the user's reading and would save it.
+- Scenario 7: three of four ask to be shown and would save only a dispute. poster-0001:7 instead says "Yes, taken that way it's one ring", and would save the red ring (plain) and black band (reads as) as one piece. The user said the band cuts through the ring, so this looks misheard.
+- Three of the four scenario 8 turns end on much the same question ("what caught your eye?" or "what drew your eye?").
+- Val's review: scenario 8 passed on all four photos (2026-12-07).
+- Scenario 7 re-run after tightening the instructions (pieces that cross or touch are still two; ask about the plain piece first when a message disputes both kinds): 4 turns, $0.148. All four ask to be shown and would save only a dispute, poster-0001 included. No automatic check failed. Val passed all four (2026-12-07).
+
 **Knowledge base size:** 7,799 tokens on the real tokenizer, above the "about 5k" first written in ADR 0001. The recall test ran at this size and passed (below).
 
 ## Endpoints and saving (free, automatic: `lib/api.test.mjs`, `lib/db.test.mjs`)
@@ -72,7 +81,7 @@ Both run in `npm test`, with no Supabase project and no model spend. The saving 
   - An anonymous visitor reads nothing and can call none of the functions.
   - A turn pointing at a mark that is not on its Artefact is refused, and nothing of it is saved.
   - Opening a Thread gives its turns in order, and every mark with who made it, in which Thread and turn.
-- **Endpoints** (`lib/api.test.mjs`, tickets 05 to 11), with a stand-in model and the test database:
+- **Endpoints** (`lib/api.test.mjs`, tickets 05 to 13), with a stand-in model and the test database:
   - Upload: a photo of any format comes back as a JPEG capped at 1024 px, saved as a new Artefact with an empty Thread; the Anatomy is never sent to the page. The stored Anatomy has continuity made two-way. A file that isn't an image is refused before the model is called. An Anatomy reply that isn't one comes back as a visible error, and nothing is saved.
   - An unsigned request (upload, open or turn) is refused, with no model call and nothing saved.
   - fCrit's new-mark boxes are saved as its circles, a little larger than the box, inline where it put them.
@@ -86,6 +95,8 @@ Both run in `npm test`, with no Supabase project and no model spend. The saving 
   - Mark References (09): an existing circle in a message, or an existing tag in fCrit's reply, is saved as a Mark Reference and makes no new mark, from the same Thread or another. A turn mentioning a circle twice references it once, and a circle the turn makes is not a reference. The mark keeps its author, Thread and making turn. An existing circle sent as a new one is refused.
   - Insights (10): a phrase highlighted in either author's turn is kept with who wrote it and when it was kept, apart from when it was said, and survives a reload. A newer wording sits beside an older one. fCrit's Canvas Snapshot list gives each mark the Insights of every turn that made or references it, in any Thread. Refused: a span that isn't words in the turn, starts or ends inside a mark, or overlaps a kept phrase. An Insight can be removed. Another tester's turns and Insights are out of reach (404), and an unsigned request gets 401.
   - Threads (11): a second Thread starts empty on the same Artefact, and opening either gives both, each with its own turns and Insights. Starting one while another is empty gives that one back. A bubble's position is kept. Coming back opens the Thread last talked in or started. Another tester's Artefact or Thread is out of reach (404), a malformed request gets 400, and an unsigned one gets 401.
+  - Timeline (12): each turn says when it was said, in the opened Thread and the Artefact's others. Everything else about the Timeline happens in the page.
+  - Anatomy disagreements (13): the tester's reading of a reads-as or open piece, or of a join with one, replaces fCrit's in every Thread, the newest winning, with fCrit's original still stored. A plain piece, or a join of two, is a dispute until fCrit accepts the same claim in a later message with the tester's own circle; coming back to fCrit's reading ends it. Joins stay two-way. The tester's own name sits beside the conventional one, and another piece's name isn't taken as theirs. None of it reaches the page, and a reply that breaks the turn contract saves none of it.
 
 The interface is checked by Val in the browser:
 
@@ -95,6 +106,7 @@ The interface is checked by Val in the browser:
 - Highlighting a phrase in a turn keeps it at once, coloured by who wrote it, and it is there after a reload. Clicking it offers to remove it.
 - Hovering a turn or an Insight lights up every circle of the turn, both those it made and those it references, and draws one Pointer to each; at rest there are none. Hovering one inline circle makes that one stand out.
 - Each Thread is a bubble on the Insight Canvas: its Insights when collapsed, its turns when expanded, with Pointers on hover in both. A dragged bubble is where it was left after a reload. "New Thread" starts another, and "Continue" opens one in the conversation.
+- The Timeline along the bottom of the Insight Canvas has a bar for each day with activity. Clicking a month, dragging across a stretch or dragging an edge narrows the Insight Canvas to what was made or returned to then. "Show everything", sending, keeping an Insight or starting a Thread returns to everything. It needs an Artefact used on several days.
 - With the stand-in model, a message containing "bad tag" or "bad json" shows the error.
 
 ## Recall test (ADR 0001) (done: `scripts/recall-test.mjs`)

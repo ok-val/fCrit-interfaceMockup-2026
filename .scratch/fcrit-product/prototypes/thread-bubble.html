@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<!--
+PROTOTYPE, throwaway. Not production code. Nothing is saved; reload starts over.
+
+Question: with the left panel gone, a Thread is read and written only in its bubble.
+What should happen to the expanded bubble when the user presses somewhere else on the Insight Canvas?
+
+Three variants, switchable with ?variant=A|B|C, the bar at the bottom, or the arrow keys:
+  A  Pinned: it stays until Collapse is pressed.
+  B  Steps back: it shrinks to a small strip in the same place and comes back when pressed.
+  C  Lets go: it collapses back to its resting place among the other bubbles.
+
+Same in all three (settled in the grilling of 2026-12-07): one expanded Thread at a time, in one
+shared place on the screen that starts at the right edge, stays put while the canvas pans, and
+can be dragged by its title bar. Collapse returns the bubble to its resting place on the canvas.
+
+Open it by double-clicking the file. The data is made up and fCrit's replies are canned.
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>PROTOTYPE: Thread bubble | fCrit</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; }
+:root {
+    --border-color: #bbb8b6;
+    --btn-hover-color: #ededed;
+    --border-radius: 6px;
+    --root-bg-color: #EBE7DF;
+    --thread-bg: #F5F4F0;
+    --mark-user: #e0306f;
+    --mark-fcrit: #0f7f86;
+    font-size: 12px;
+    font-family: 'Inter', Helvetica, sans-serif;
+    line-height: 1.5;
+}
+body { overflow: hidden; background: var(--root-bg-color); color: #2b2927; }
+button { font: inherit; color: inherit; background: none; border: 1px solid var(--border-color); border-radius: var(--border-radius); padding: 2px 8px; cursor: pointer; }
+button:hover { background: var(--btn-hover-color); }
+
+/* The Insight Canvas: whole screen */
+#viewport { position: fixed; inset: 0; overflow: hidden; cursor: grab; touch-action: none; }
+#viewport.panning { cursor: grabbing; }
+#viewport.circling { cursor: crosshair; }
+#world {
+    position: absolute; left: 0; top: 0; width: 3000px; height: 3000px; margin: -1000px;
+    background-image: radial-gradient(#cfc9be 1px, transparent 1px); background-size: 20px 20px;
+}
+#artefact { position: absolute; left: 1000px; top: 1000px; width: 640px; height: 427px; }
+#artefact img { width: 100%; height: 100%; display: block; border-radius: var(--border-radius); user-select: none; pointer-events: none; }
+
+/* Artefact Marks */
+.mark {
+    position: absolute; border-radius: 50%; border: 3px solid var(--mark-color);
+    box-shadow: 0 0 0 2px rgba(255,255,255,.7), inset 0 0 0 2px rgba(255,255,255,.7);
+    cursor: grab; transform: translate(-50%, -50%);
+}
+.mark--user { --mark-color: var(--mark-user); }
+.mark--fcrit { --mark-color: var(--mark-fcrit); border-style: dashed; }
+.mark.is-draft { opacity: .6; }
+.mark.is-in-turn { border-width: 5px; }
+.mark.is-hot { border-width: 7px; }
+#viewport.circling .mark { pointer-events: none; }
+
+/* Collapsed Thread bubbles: on the canvas, move with it */
+.bubble {
+    position: absolute; width: 230px; padding: 8px 10px 10px; background: white;
+    border: 1px solid var(--border-color); border-radius: 14px;
+    box-shadow: 1.5px 1.5px 8px rgba(82,82,82,.2); cursor: grab; user-select: none; touch-action: none;
+}
+.bubble--head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font-weight: 500; }
+.bubble--title { flex: 1; }
+.bubble--last { font-weight: 400; color: #8a8580; font-size: 10px; }
+.bubble ul { list-style: none; padding: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.bubble--empty { color: #9b9b9b; }
+/* Its Thread is expanded: only an outline is left where it will return */
+.bubble.is-away { background: transparent; border-style: dashed; box-shadow: none; color: #8a8580; cursor: default; }
+.bubble.is-away ul, .bubble.is-away .bubble--empty, .bubble.is-away button { display: none; }
+#viewport.circling .bubble { opacity: .25; pointer-events: none; }
+
+.insight { border-radius: 4px; padding: 1px 0; cursor: default; background: color-mix(in srgb, var(--insight-color) 20%, white); }
+.insight:hover { background: color-mix(in srgb, var(--insight-color) 34%, white); }
+.insight--user { --insight-color: var(--mark-user); }
+.insight--fcrit { --insight-color: var(--mark-fcrit); }
+.bubble .insight { padding: 1px 6px; }
+
+/* The expanded Thread: on the screen, stays put while the canvas pans */
+#tall {
+    position: fixed; top: 16px; right: 16px; width: 380px; height: calc(100vh - 96px);
+    display: flex; flex-direction: column; background: var(--thread-bg);
+    border: 1px solid var(--border-color); border-radius: 14px;
+    box-shadow: 2px 3px 16px rgba(82,82,82,.28); z-index: 5;
+}
+#tall[hidden] { display: none; }
+#tall-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--border-color); font-weight: 600; cursor: grab; user-select: none; touch-action: none; }
+#tall-title { flex: 1; }
+#tall-note { font-weight: 400; color: #8a8580; }
+#tall-turns { flex: 1; overflow-y: auto; list-style: none; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.turn { padding: 8px 14px; max-width: 92%; }
+.turn--user { background: white; border: 1px solid var(--border-color); border-radius: var(--border-radius); align-self: flex-start; }
+.turn--fcrit { align-self: flex-start; padding-left: 2px; }
+.turn--empty { color: #9b9b9b; }
+#tall-form { position: relative; padding: 0 12px 12px; }
+#composer { background: white; padding: 10px 12px 34px; border: 1px solid var(--border-color); border-radius: var(--border-radius); min-height: 76px; max-height: 180px; overflow-y: auto; }
+#composer:focus { outline: 2px solid #6a655f; outline-offset: -1px; }
+#composer:empty::before { content: attr(data-placeholder); color: #9b9b9b; }
+#composer.is-drop { outline: 2px dashed var(--mark-user); outline-offset: -1px; }
+#tall-tools { position: absolute; left: 20px; right: 20px; bottom: 18px; display: flex; justify-content: space-between; }
+#circle-tool[aria-pressed="true"] { background: #2b2927; color: white; }
+
+/* Variant B: stepped back */
+#tall.is-resting { height: auto; width: 240px; opacity: .82; cursor: pointer; }
+#tall.is-resting #tall-turns, #tall.is-resting #tall-form { display: none; }
+#tall.is-resting #tall-head { border-bottom: 0; }
+#tall.is-resting.is-drop { outline: 2px dashed var(--mark-user); opacity: 1; }
+
+.chip { display: inline-block; width: 1.25em; height: 1.25em; border-radius: 50%; border: 2px solid var(--mark-color); vertical-align: -0.25em; margin: 0 2px; cursor: default; font-size: inherit; color: transparent; overflow: hidden; }
+.chip--user { --mark-color: var(--mark-user); }
+.chip--fcrit { --mark-color: var(--mark-fcrit); border-style: dashed; }
+
+#pointers { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 6; }
+#pointers path { fill: none; stroke: #2b2927; stroke-width: 1.5px; }
+
+#top { position: fixed; top: 16px; left: 16px; display: flex; gap: 8px; align-items: center; z-index: 4; }
+#top h1 { font-size: 16px; font-weight: 600; margin-right: 8px; }
+#top button { background: white; padding: 5px 10px; }
+
+/* Prototype furniture: not part of the design being judged */
+#proto-bar {
+    position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 10;
+    display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 999px;
+    background: #1d1b1a; color: white; box-shadow: 0 4px 18px rgba(0,0,0,.35); font-size: 12px; white-space: nowrap;
+}
+#proto-bar button { border: 0; border-radius: 999px; background: #3a3735; color: white; padding: 3px 10px; }
+#proto-bar button:hover { background: #55504c; }
+#proto-label { min-width: 330px; text-align: center; }
+#proto-state {
+    position: fixed; bottom: 14px; left: 14px; z-index: 10; padding: 8px 10px; border-radius: 8px;
+    background: rgba(29,27,26,.88); color: #e9e4dc; font: 11px/1.5 ui-monospace, Consolas, monospace; white-space: pre; pointer-events: none;
+}
+</style>
+</head>
+<body>
+
+<figure id="viewport">
+    <div id="world">
+        <div id="artefact">
+            <img src="../../../img/furnitureImage.jpg" alt="The Artefact" draggable="false">
+            <div id="marks"></div>
+            <div id="bubbles"></div>
+        </div>
+    </div>
+</figure>
+
+<div id="top">
+    <h1>fCrit</h1>
+    <button type="button" id="new-thread">New Thread</button>
+</div>
+
+<section id="tall" hidden aria-label="Expanded Thread">
+    <div id="tall-head">
+        <span id="tall-title"></span>
+        <span id="tall-note"></span>
+        <button type="button" id="tall-collapse">Collapse</button>
+    </div>
+    <ol id="tall-turns"></ol>
+    <form id="tall-form">
+        <div id="composer" contenteditable="true" data-placeholder="Write here. Drag a circle from the Artefact into your message."></div>
+        <div id="tall-tools">
+            <button type="button" id="circle-tool" aria-pressed="false">Circle a place</button>
+            <button type="submit">Send</button>
+        </div>
+    </form>
+</section>
+
+<svg id="pointers"></svg>
+
+<div id="proto-bar">
+    <span>PROTOTYPE</span>
+    <button type="button" id="proto-prev" aria-label="Previous variant">←</button>
+    <span id="proto-label"></span>
+    <button type="button" id="proto-next" aria-label="Next variant">→</button>
+    <button type="button" id="proto-reset">Start over</button>
+</div>
+<div id="proto-state"></div>
+
+<script>
+const VARIANTS = {
+    A: 'Pinned: stays until you press Collapse',
+    B: 'Steps back: pressing the canvas shrinks it in place',
+    C: 'Lets go: pressing the canvas collapses it',
+};
+const $ = (id) => document.getElementById(id);
+const viewport = $('viewport'), world = $('world'), tall = $('tall'), composer = $('composer');
+
+// ---------- Made-up data ----------
+const chip = (id) => { const m = state.marks.find((x) => x.id === id); return `<span class="chip chip--${m.author}" data-mark="${id}" contenteditable="false">◯</span>`; };
+const keep = (by, words) => `<span class="insight insight--${by}">${words}</span>`;
+
+let state;
+function seed() {
+    state = {
+        marks: [ // in photo pixels as displayed (640 wide)
+            { id: 'M1', author: 'user', x: 425, y: 62, r: 42 },
+            { id: 'M2', author: 'user', x: 212, y: 140, r: 46 },
+            { id: 'M3', author: 'fcrit', x: 330, y: 232, r: 50 },
+            { id: 'M4', author: 'user', x: 422, y: 186, r: 28 },
+            { id: 'M5', author: 'user', x: 369, y: 322, r: 30 },
+        ],
+        threads: [],
+        active: null,      // id of the expanded Thread
+        resting: false,    // variant B: expanded but stepped back
+        slot: null,        // { left, top } on the screen once dragged; null = right edge
+        pan: { x: 0, y: 0 },
+        lastTalkedIn: 'T2',
+        nextMark: 6, nextThread: 4,
+    };
+    state.threads = [
+        { id: 'T1', title: 'The loop of the back', x: 690, y: 0, turns: [
+            { author: 'user', html: `This ${chip('M1')} feels ${keep('user', 'noodle-y')}, like it was drawn in one go.` },
+            { author: 'fcrit', html: `What in the form gives you “noodle-y” here ${chip('M1')}?` },
+            { author: 'user', html: `It never breaks. It runs from this side ${chip('M2')} round the back ${chip('M1')} without a joint I can see.` },
+            { author: 'fcrit', html: `You called it noodle-y ${chip('M1')}. One way designers name that is ${keep('fcrit', 'a continuous curvilinear line')} ${chip('M1')}. Does that fit what you see?` },
+            { author: 'user', html: `Yes, though “continuous” is the part I mean. The curve is almost secondary.` },
+        ] },
+        { id: 'T2', title: 'The ring under the seat', x: 690, y: 140, turns: [
+            { author: 'user', html: `Why does the seat ${chip('M4')} look so light?` },
+            { author: 'fcrit', html: `Is the lightness in the seat itself, or does this ring ${chip('M3')} below it have a part in it?` },
+            { author: 'user', html: `The ring. It is like ${keep('user', 'a held breath under the seat')} ${chip('M3')}, a second seat with nothing in it.` },
+        ] },
+        { id: 'T3', title: 'The legs', x: 690, y: 260, turns: [
+            { author: 'user', html: `This leg ${chip('M5')} splays out a little at the bottom.` },
+            { author: 'fcrit', html: `Where else on the chair do you see that same outward lean?` },
+        ] },
+    ];
+    composer.innerHTML = '';
+    const room = innerWidth - 400 - 930; // what is left beside the photo, its bubbles and the expanded place
+    state.pan = { x: Math.max(40, room / 2), y: Math.max(70, (innerHeight - 427) / 2 - 30) };
+}
+
+// ---------- Reading turns ----------
+function parse(html) { const t = document.createElement('template'); t.innerHTML = html; return t.content; }
+const marksOf = (html) => [...new Set([...parse(html).querySelectorAll('.chip')].map((c) => c.dataset.mark))];
+function insightsOf(thread) {
+    return thread.turns.flatMap((turn) => [...parse(turn.html).querySelectorAll('.insight')].map((el) => ({ words: el.textContent, by: el.classList.contains('insight--user') ? 'user' : 'fcrit', marks: marksOf(turn.html) })));
+}
+const thread = (id) => state.threads.find((t) => t.id === id);
+
+// ---------- Rendering ----------
+function el(tag, className, text) { const e = document.createElement(tag); if (className) e.className = className; if (text != null) e.textContent = text; return e; }
+
+function renderMarks() {
+    $('marks').replaceChildren(...state.marks.map((m) => {
+        const d = el('div', `mark mark--${m.author}${m.draft ? ' is-draft' : ''}`);
+        d.dataset.mark = m.id; d.draggable = true;
+        Object.assign(d.style, { left: m.x + 'px', top: m.y + 'px', width: m.r * 2 + 'px', height: m.r * 2 + 'px' });
+        d.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/plain', m.id); e.dataTransfer.effectAllowed = 'copy'; dragging = m.id; });
+        d.addEventListener('dragend', () => { dragging = null; composer.classList.remove('is-drop'); tall.classList.remove('is-drop'); });
+        return d;
+    }));
+}
+
+function renderBubbles() {
+    $('bubbles').replaceChildren(...state.threads.map((t) => {
+        const away = t.id === state.active;
+        const b = el('div', 'bubble' + (away ? ' is-away' : ''));
+        b.dataset.thread = t.id;
+        b.style.left = t.x + 'px'; b.style.top = t.y + 'px';
+        const head = el('div', 'bubble--head');
+        const title = el('span', 'bubble--title', t.title);
+        if (t.id === state.lastTalkedIn && !away) title.append(' ', el('span', 'bubble--last', '· last talked in'));
+        const expand = el('button', '', 'Expand'); expand.type = 'button';
+        expand.addEventListener('click', () => expandThread(t.id));
+        head.append(title, expand);
+        b.append(head);
+        const insights = insightsOf(t);
+        if (insights.length) {
+            const ul = el('ul');
+            for (const i of insights) {
+                const li = el('li'); const s = el('span', `insight insight--${i.by}`, i.words);
+                s.addEventListener('pointerenter', () => showPointers(s, i.marks));
+                s.addEventListener('pointerleave', hidePointers);
+                li.append(s); ul.append(li);
+            }
+            b.append(ul);
+        } else b.append(el('p', 'bubble--empty', t.turns.length ? 'Nothing kept yet.' : 'Nothing said yet.'));
+        if (!away) dragBubble(b, t);
+        return b;
+    }));
+}
+
+function renderTall() {
+    const t = thread(state.active);
+    tall.hidden = !t;
+    tall.classList.toggle('is-resting', state.resting);
+    if (!t) return;
+    $('tall-title').textContent = t.title;
+    $('tall-note').textContent = state.resting ? (composer.textContent.trim() || composer.querySelector('.chip') ? 'unsent message · press to return' : 'press to return') : '';
+    const list = $('tall-turns');
+    list.replaceChildren(...t.turns.map((turn, n) => {
+        const li = el('li', `turn turn--${turn.author}`); li.innerHTML = turn.html; li.dataset.turn = n;
+        li.addEventListener('pointerenter', () => showPointers(li, marksOf(turn.html)));
+        li.addEventListener('pointerleave', hidePointers);
+        return li;
+    }));
+    if (!t.turns.length) list.append(el('li', 'turn turn--empty', 'Nothing said yet.'));
+    list.scrollTop = list.scrollHeight;
+    if (state.slot) Object.assign(tall.style, { left: state.slot.left + 'px', top: state.slot.top + 'px', right: 'auto' });
+    else Object.assign(tall.style, { left: '', top: '', right: '' });
+}
+
+function renderState() {
+    const t = thread(state.active);
+    $('proto-label').textContent = `${variant} · ${VARIANTS[variant]}`;
+    $('proto-state').textContent = [
+        `variant         ${variant}`,
+        `expanded Thread ${t ? t.title : 'none (all collapsed)'}`,
+        `its state       ${t ? (state.resting ? 'stepped back' : 'active') : '-'}`,
+        `expanded place  ${state.slot ? `dragged to ${Math.round(state.slot.left)}, ${Math.round(state.slot.top)}` : 'right edge'}`,
+        `canvas pan      ${Math.round(state.pan.x)}, ${Math.round(state.pan.y)}`,
+        `unsent message  ${composer.textContent.trim() || composer.querySelector('.chip') ? 'yes (carries over)' : 'no'}`,
+    ].join('\n');
+}
+
+function render() {
+    world.style.transform = `translate(${state.pan.x}px, ${state.pan.y}px)`;
+    renderMarks(); renderBubbles(); renderTall(); renderState();
+}
+
+// ---------- Expanding and collapsing ----------
+function animateFrom(target, from) {
+    const to = target.getBoundingClientRect();
+    if (!to.width || !from.width) return;
+    target.animate([
+        { transformOrigin: 'top left', transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})`, opacity: .5 },
+        { transformOrigin: 'top left', transform: 'none', opacity: 1 },
+    ], { duration: 240, easing: 'ease-out' });
+}
+const bubbleEl = (id) => document.querySelector(`.bubble[data-thread="${id}"]`);
+
+function expandThread(id) {
+    const from = bubbleEl(id).getBoundingClientRect();
+    const old = state.active, oldRect = old && tall.getBoundingClientRect();
+    state.active = id; state.resting = false;
+    render();
+    animateFrom(tall, from);
+    if (old) animateFrom(bubbleEl(old), oldRect); // the one that was expanded goes back to its place
+    composer.focus();
+}
+function collapse() {
+    if (!state.active) return;
+    const from = tall.getBoundingClientRect(), id = state.active;
+    state.active = null; state.resting = false; setCircling(false);
+    render();
+    animateFrom(bubbleEl(id), from);
+}
+function pressedElsewhere() { // a press on the canvas that wasn't a pan
+    if (!state.active || state.resting) return;
+    if (variant === 'B') { state.resting = true; setCircling(false); render(); }
+    if (variant === 'C') collapse();
+}
+function wake() { if (state.resting) { state.resting = false; render(); composer.focus(); } }
+
+$('tall-collapse').addEventListener('click', (e) => { e.stopPropagation(); collapse(); });
+tall.addEventListener('click', wake);
+$('new-thread').addEventListener('click', () => {
+    let t = state.threads.find((x) => !x.turns.length); // reuse an empty Thread, as today
+    if (!t) { t = { id: 'T' + state.nextThread++, title: 'New Thread', x: 690, y: Math.max(...state.threads.map((x) => x.y)) + 110, turns: [] }; state.threads.push(t); renderBubbles(); }
+    if (state.active !== t.id) expandThread(t.id);
+});
+
+// ---------- Panning, and pressing the canvas ----------
+let dragging = null;
+viewport.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('.bubble, .mark') || e.button !== 0) return;
+    if (circling) return startCircle(e);
+    const start = { x: e.clientX, y: e.clientY, px: state.pan.x, py: state.pan.y };
+    let moved = false;
+    viewport.setPointerCapture(e.pointerId);
+    const move = (ev) => {
+        if (Math.hypot(ev.clientX - start.x, ev.clientY - start.y) > 4) moved = true;
+        if (!moved) return;
+        viewport.classList.add('panning');
+        state.pan = { x: start.px + ev.clientX - start.x, y: start.py + ev.clientY - start.y };
+        world.style.transform = `translate(${state.pan.x}px, ${state.pan.y}px)`;
+        renderState();
+    };
+    const up = () => {
+        viewport.removeEventListener('pointermove', move); viewport.removeEventListener('pointerup', up);
+        viewport.classList.remove('panning');
+        if (!moved) pressedElsewhere();
+    };
+    viewport.addEventListener('pointermove', move); viewport.addEventListener('pointerup', up);
+});
+
+function dragBubble(b, t) { // collapsed bubbles: their place on the canvas
+    b.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('button, .insight') || e.button !== 0) return;
+        const start = { x: e.clientX, y: e.clientY, bx: t.x, by: t.y };
+        b.setPointerCapture(e.pointerId);
+        const move = (ev) => { t.x = start.bx + ev.clientX - start.x; t.y = start.by + ev.clientY - start.y; b.style.left = t.x + 'px'; b.style.top = t.y + 'px'; };
+        const up = () => { b.removeEventListener('pointermove', move); b.removeEventListener('pointerup', up); };
+        b.addEventListener('pointermove', move); b.addEventListener('pointerup', up);
+    });
+}
+
+$('tall-head').addEventListener('pointerdown', (e) => { // the expanded bubble: its place on the screen
+    if (e.target.closest('button') || e.button !== 0) return;
+    const r = tall.getBoundingClientRect(), start = { x: e.clientX, y: e.clientY };
+    const head = $('tall-head'); head.setPointerCapture(e.pointerId);
+    const move = (ev) => {
+        if (Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < 4 && !state.slot) return;
+        state.slot = { left: Math.min(innerWidth - 60, Math.max(60 - r.width, r.left + ev.clientX - start.x)), top: Math.min(innerHeight - 60, Math.max(0, r.top + ev.clientY - start.y)) };
+        Object.assign(tall.style, { left: state.slot.left + 'px', top: state.slot.top + 'px', right: 'auto' });
+        renderState();
+    };
+    const up = () => { head.removeEventListener('pointermove', move); head.removeEventListener('pointerup', up); };
+    head.addEventListener('pointermove', move); head.addEventListener('pointerup', up);
+});
+
+// ---------- Circling a new place ----------
+let circling = false;
+function setCircling(on) { circling = on; viewport.classList.toggle('circling', on); $('circle-tool').setAttribute('aria-pressed', String(on)); }
+$('circle-tool').addEventListener('click', () => setCircling(!circling));
+function startCircle(e) {
+    const box = $('artefact').getBoundingClientRect();
+    const m = { id: 'M' + state.nextMark++, author: 'user', x: e.clientX - box.left, y: e.clientY - box.top, r: 18, draft: true };
+    state.marks.push(m); renderMarks();
+    viewport.setPointerCapture(e.pointerId);
+    const move = (ev) => { m.r = Math.max(18, Math.hypot(ev.clientX - box.left - m.x, ev.clientY - box.top - m.y)); renderMarks(); };
+    const up = () => {
+        viewport.removeEventListener('pointermove', move); viewport.removeEventListener('pointerup', up);
+        setCircling(false); renderMarks();
+        composer.insertAdjacentHTML('beforeend', chip(m.id) + ' '); renderState();
+    };
+    viewport.addEventListener('pointermove', move); viewport.addEventListener('pointerup', up);
+}
+
+// ---------- Dragging a mark into the message ----------
+function caretAt(x, y) {
+    if (document.caretRangeFromPoint) return document.caretRangeFromPoint(x, y);
+    const p = document.caretPositionFromPoint?.(x, y); if (!p) return null;
+    const r = document.createRange(); r.setStart(p.offsetNode, p.offset); return r;
+}
+composer.addEventListener('dragover', (e) => { if (dragging) { e.preventDefault(); composer.classList.add('is-drop'); } });
+composer.addEventListener('dragleave', () => composer.classList.remove('is-drop'));
+composer.addEventListener('drop', (e) => {
+    if (!dragging) return;
+    e.preventDefault(); composer.classList.remove('is-drop');
+    const node = parse(chip(dragging)).firstChild, range = caretAt(e.clientX, e.clientY);
+    if (range && composer.contains(range.startContainer)) range.insertNode(node); else composer.append(node);
+    node.after(' ');
+    composer.focus(); getSelection().collapse(node.nextSibling, 1);
+    renderState();
+});
+// Variant B: carrying a circle over the stepped-back bubble brings it back
+tall.addEventListener('dragover', (e) => { if (dragging && state.resting) { e.preventDefault(); wake(); } });
+composer.addEventListener('input', renderState);
+
+// ---------- Sending (fCrit's replies are canned) ----------
+const REPLIES = [
+    (m) => m ? `What in the form here ${chip(m)} gives you that word?` : `Could you circle the place you mean on the chair?`,
+    (m) => m ? `Does that quality carry on anywhere near ${chip(m)}, or does it stop there?` : `Which part are you looking at when you say that?`,
+    (m) => m ? `Set that ${chip(m)} beside the ring ${chip('M3')}. What do the two share?` : `Where on the chair do you see that most strongly?`,
+];
+let replyN = 0;
+function send() {
+    const t = thread(state.active);
+    if (!t || (!composer.textContent.trim() && !composer.querySelector('.chip'))) return;
+    const html = composer.innerHTML; composer.innerHTML = '';
+    for (const id of marksOf(html)) delete state.marks.find((m) => m.id === id).draft;
+    t.turns.push({ author: 'user', html });
+    if (t.title === 'New Thread') t.title = parse(html).textContent.trim().split(/\s+/).slice(0, 4).join(' ') || 'New Thread';
+    state.lastTalkedIn = t.id;
+    render();
+    setTimeout(() => { t.turns.push({ author: 'fcrit', html: REPLIES[replyN++ % REPLIES.length](marksOf(html)[0]) }); render(); }, 700);
+}
+$('tall-form').addEventListener('submit', (e) => { e.preventDefault(); send(); });
+composer.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
+
+// ---------- Highlighting keeps a phrase ----------
+$('tall-turns').addEventListener('mouseup', () => {
+    const sel = getSelection(); if (sel.isCollapsed || !sel.rangeCount) return;
+    const range = sel.getRangeAt(0);
+    const li = (range.commonAncestorContainer.nodeType === 1 ? range.commonAncestorContainer : range.commonAncestorContainer.parentElement).closest('.turn');
+    if (!li || li.dataset.turn == null || !range.toString().trim()) return;
+    const turn = thread(state.active).turns[li.dataset.turn];
+    try { range.surroundContents(el('span', `insight insight--${turn.author}`)); } catch { return; } // crosses a circle or another Insight
+    sel.removeAllRanges();
+    turn.html = li.innerHTML;
+    renderBubbles();
+});
+
+// ---------- Pointers, on hover only ----------
+function showPointers(from, ids) {
+    hidePointers();
+    const f = from.getBoundingClientRect();
+    const paths = ids.map((id) => {
+        const m = document.querySelector(`.mark[data-mark="${id}"]`); if (!m) return '';
+        m.classList.add('is-in-turn');
+        const r = m.getBoundingClientRect(), c = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+        const s = c.x < f.left ? { x: f.left, y: f.top + f.height / 2 } : c.x > f.right ? { x: f.right, y: f.top + f.height / 2 } : { x: f.left + f.width / 2, y: c.y < f.top ? f.top : f.bottom };
+        const d = Math.hypot(s.x - c.x, s.y - c.y) || 1;
+        const e = { x: c.x + (s.x - c.x) / d * r.width / 2, y: c.y + (s.y - c.y) / d * r.height / 2 };
+        const mid = { x: (s.x + e.x) / 2 - (e.y - s.y) * .15, y: (s.y + e.y) / 2 + (e.x - s.x) * .15 };
+        return `<path d="M${s.x},${s.y} Q${mid.x},${mid.y} ${e.x},${e.y}"/>`;
+    });
+    $('pointers').innerHTML = paths.join('');
+}
+function hidePointers() { $('pointers').innerHTML = ''; document.querySelectorAll('.mark.is-in-turn').forEach((m) => m.classList.remove('is-in-turn')); }
+document.addEventListener('pointerover', (e) => { const c = e.target.closest?.('.chip'); document.querySelectorAll('.mark.is-hot').forEach((m) => m.classList.remove('is-hot')); if (c) document.querySelector(`.mark[data-mark="${c.dataset.mark}"]`)?.classList.add('is-hot'); });
+
+// ---------- Variant switcher ----------
+const keys = Object.keys(VARIANTS);
+let variant = new URLSearchParams(location.search).get('variant')?.toUpperCase();
+if (!keys.includes(variant)) variant = 'A';
+function setVariant(v) {
+    variant = v; state.resting = false;
+    try { history.replaceState(null, '', '?variant=' + v); } catch {}
+    render();
+}
+const step = (n) => setVariant(keys[(keys.indexOf(variant) + n + keys.length) % keys.length]);
+$('proto-prev').addEventListener('click', () => step(-1));
+$('proto-next').addEventListener('click', () => step(1));
+$('proto-reset').addEventListener('click', () => { seed(); render(); });
+document.addEventListener('keydown', (e) => {
+    if (e.target.closest('input, textarea, [contenteditable]')) return;
+    if (e.key === 'ArrowLeft') step(-1);
+    if (e.key === 'ArrowRight') step(1);
+});
+
+seed(); render();
+</script>
+</body>
+</html>

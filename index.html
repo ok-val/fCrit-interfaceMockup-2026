@@ -46,71 +46,74 @@
     </dialog>
 
     <main>
-        <section aria-label="Conversation space" id="canvas--conversation">
-            <header>
-                <div id="logo">
-                    <h1>fCrit</h1>
-                    <h4>Reflective Dialogue on Furniture Forms</h4>
-                </div>
-                <button command="show-modal" commandfor="tutorial--dialog" id="btn--showTut">
-                    <span class="material-symbols-outlined">
-                        question_mark
-                    </span>
-                    <span class="tooltip--text">Open tutorial</span>
-                </button>
-            </header>
-            <section aria-label="Chat thread" id="window--chat-thread">
-                <ol id="chat-thread"></ol>
-            </section>
-            <form action="" id="window--chat-input">
-
-                <div id="chat-input" contenteditable="true" data-placeholder="Upload a photo of an Artefact to start."></div>
-
-                <div class="input-toolbar">
-                    <div id="freehand-toggle" class="buttons" aria-pressed="false">
-                        <span class="material-symbols-outlined">
-                            brush
-                        </span>
-                        <span class="tooltip--text">Circle a place on the Artefact</span>
-                    </div>
-                </div>
-            </form>
-        </section>
-
         <section aria-label="Insight canvas" id="insight--conversation">
-            <figure class="viewport">
-                <div class="world">
-                    <canvas id="gridCanvas" width="2000" height="2000"></canvas>
-                    <div class="artefact" hidden>
-                        <img id="artefact-photo" draggable="false" alt="The Artefact">
-                        <svg id="artefact-marks" xmlns="http://www.w3.org/2000/svg"></svg>
-                        <!-- Each Thread on the Artefact (bubbles.js) -->
-                        <div id="bubbles"></div>
+            <!-- The stage: the Insight Canvas, with the controls and the expanded Thread over it -->
+            <div class="stage">
+                <figure class="viewport">
+                    <div class="world">
+                        <canvas id="gridCanvas" width="3000" height="3000"></canvas>
+                        <div class="artefact" hidden>
+                            <img id="artefact-photo" draggable="false" alt="The Artefact">
+                            <svg id="artefact-marks" xmlns="http://www.w3.org/2000/svg"></svg>
+                            <!-- Each Thread on the Artefact, collapsed (bubbles.js) -->
+                            <div id="bubbles"></div>
+                        </div>
+                    </div>
+                </figure>
+                <div class="canvas-top">
+                    <header>
+                        <div id="logo">
+                            <h1>fCrit</h1>
+                            <h4>Reflective Dialogue on Furniture Forms</h4>
+                        </div>
+                        <button type="button" id="btn--showTut" aria-label="Open tutorial">
+                            <span class="material-symbols-outlined">
+                                question_mark
+                            </span>
+                            <span class="tooltip--text">Open tutorial</span>
+                        </button>
+                    </header>
+                    <!-- The Artefact list (conversation.js): most recently used first. Collapsible. -->
+                    <nav id="artefact-list" aria-label="Your Artefacts" hidden>
+                        <button type="button" id="artefact-list--toggle" class="upload-panel--button" aria-expanded="true" aria-controls="artefact-list--list">
+                            <span class="material-symbols-outlined">expand_less</span>
+                            <span>Your Artefacts</span>
+                        </button>
+                        <ol id="artefact-list--list"></ol>
+                    </nav>
+                    <div class="upload-panel">
+                        <label class="upload-panel--button">
+                            <input type="file" id="upload-input" accept="image/*" hidden>
+                            <span class="material-symbols-outlined">add_photo_alternate</span>
+                            <span>Upload a photo</span>
+                        </label>
+                        <button type="button" id="new-thread" class="upload-panel--button" hidden>
+                            <span class="material-symbols-outlined">add_comment</span>
+                            <span>New Thread</span>
+                        </button>
+                        <p id="status" role="status">Upload a photo of an Artefact to start.</p>
+                        <button type="button" id="sign-out" class="upload-panel--button" hidden>Sign out</button>
                     </div>
                 </div>
-            </figure>
-            <div class="canvas-top">
-                <!-- The Artefact list (conversation.js): most recently used first. Collapsible. -->
-                <nav id="artefact-list" aria-label="Your Artefacts" hidden>
-                    <button type="button" id="artefact-list--toggle" class="upload-panel--button" aria-expanded="true" aria-controls="artefact-list--list">
-                        <span class="material-symbols-outlined">expand_less</span>
-                        <span>Your Artefacts</span>
-                    </button>
-                    <ol id="artefact-list--list"></ol>
-                </nav>
-                <div class="upload-panel">
-                    <label class="upload-panel--button">
-                        <input type="file" id="upload-input" accept="image/*" hidden>
-                        <span class="material-symbols-outlined">add_photo_alternate</span>
-                        <span>Upload a photo</span>
-                    </label>
-                    <button type="button" id="new-thread" class="upload-panel--button" hidden>
-                        <span class="material-symbols-outlined">add_comment</span>
-                        <span>New Thread</span>
-                    </button>
-                    <p id="status" role="status">Upload a photo of an Artefact to start.</p>
-                    <button type="button" id="sign-out" class="upload-panel--button" hidden>Sign out</button>
-                </div>
+                <!-- The expanded Thread (thread-panel.js, conversation.js): the one place a Thread is read and written -->
+                <section id="expanded-thread" aria-label="Expanded Thread" hidden>
+                    <div id="expanded-thread--bar">
+                        <span id="expanded-thread--title"></span>
+                        <button type="button" id="expanded-thread--collapse">Collapse</button>
+                    </div>
+                    <ol id="chat-thread"></ol>
+                    <form action="" id="window--chat-input">
+                        <div id="chat-input" contenteditable="true" data-placeholder="What can you see? Circle a place with the brush, then drag the circle in here."></div>
+                        <div class="input-toolbar">
+                            <div id="freehand-toggle" class="buttons" aria-pressed="false">
+                                <span class="material-symbols-outlined">
+                                    brush
+                                </span>
+                                <span class="tooltip--text">Circle a place on the Artefact</span>
+                            </div>
+                        </div>
+                    </form>
+                </section>
             </div>
             <!-- The Timeline (timeline.js): shows the Insight Canvas by a window of time -->
             <section id="timeline" aria-label="Timeline" hidden></section>

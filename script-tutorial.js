@@ -1,102 +1,71 @@
-import artefactMarkingGif from './img/artefactMarking.gif';
+// The tutorial: a few steps on how the screen works, shown on arrival and from the "?" button.
 
+const STEPS = [
+    {
+        title: 'A Thread lives in its bubble',
+        text: 'Each Thread is a bubble on the canvas, beside the Artefact, listing the phrases kept from it. Press "Expand" to read it and write in it. One Thread is expanded at a time: it stays put while you pan the canvas, and you can drag it by its title bar. "Collapse", or a press on the canvas, puts it back. "New Thread" starts another.',
+    },
+    {
+        title: 'Circle a place as you write',
+        text: 'In an expanded Thread, press the brush in the message box and draw round a place on the Artefact. Drag the circle into your message, where you mean it, then press Enter to send. A circle in an earlier turn can be dragged in the same way, to point at that place again. A message you haven\'t sent waits in its Thread, and its bubble says "unsent message".',
+    },
+    {
+        title: 'Keep a phrase as an Insight',
+        text: 'Select a phrase in an expanded Thread, yours or fCrit\'s, and it is kept and listed on the Thread\'s bubble. Hover it, or a turn, to see the circles it is about. Click it to remove it.',
+    },
+];
 
-const dialog = document.querySelector("dialog");
-const showButton = document.getElementById("btn--showTut");
-const btnNextIconName = 'arrow_forward_ios';
-const btnBackIconName = 'arrow_back_ios';
-const btnDoneIconName = 'check';
+const dialog = document.getElementById('tutorial--dialog');
 
-// "Show the dialog" button opens the dialog modally
-showButton.addEventListener("click", () => {
-    renderTutorial_paraHighlight();
-
-    dialog.showModal();
-});
-
-function renderTutorial_paraHighlight() {
-    const h1 = document.createElement('h1');
-    const p = document.createElement('p');
-    const btnPanel = document.createElement('div');
-    const btnBack = document.createElement('button');
-    const btnNext = document.createElement('button');
-    const btnSkip = document.createElement('button');
-    const btnNextIcon = document.createElement('span');
-    const btnBackIcon = document.createElement('span');
-
-    btnNextIcon.textContent = btnNextIconName;
-    btnBackIcon.textContent = btnBackIconName;
-    btnNextIcon.classList.add('material-symbols-outlined');
-    btnBackIcon.classList.add('material-symbols-outlined');
-
-    btnSkip.setAttribute('commandfor', 'tutorial--dialog');
-    btnSkip.command = "close";
-    btnSkip.textContent = "Skip";
-    btnSkip.classList.add('btn--skip');
-    btnSkip.addEventListener("click", () => {
-        dialog.close();
-    });
-
-    btnNext.classList.add('btn--next');
-    btnNext.appendChild(btnNextIcon);
-    btnNext.addEventListener('click', renderTutorial_artefactMarking);
-
-    btnBack.classList.add('btn--back');
-    btnBack.appendChild(btnBackIcon);
-    btnBack.disabled = 'true';
-
-    btnPanel.classList.add('btn--panel');
-
-    h1.textContent = 'Keep a phrase as an Insight';
-    p.textContent = 'Select a phrase in the conversation, yours or fCrit\'s, and it is kept. Hover it to see the circles it is about. Click it to remove it.';
-
-    btnPanel.replaceChildren(btnBack, btnNext, btnSkip);
-    dialog.replaceChildren(h1, p, btnPanel);
+function iconButton(className, icon) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = className;
+    const span = document.createElement('span');
+    span.className = 'material-symbols-outlined';
+    span.textContent = icon;
+    button.appendChild(span);
+    return button;
 }
 
-function renderTutorial_artefactMarking() {
-    const img = document.createElement('img');
+function showStep(n) {
+    const { title, text } = STEPS[n];
+    const isLast = n === STEPS.length - 1;
     const h1 = document.createElement('h1');
     const p = document.createElement('p');
-    const btnPanel = document.createElement('div');
-    const btnDone = document.createElement('button');
-    const btnNext = document.createElement('button');
-    const btnBack = document.createElement('button');
-    const btnNextIcon = document.createElement('span');
-    const btnBackIcon = document.createElement('span');
-    const btnDoneIcon = document.createElement('span');
+    h1.textContent = title;
+    p.textContent = text;
 
-    btnNextIcon.textContent = btnNextIconName;
-    btnBackIcon.textContent = btnBackIconName;
-    btnDoneIcon.textContent = btnDoneIconName;
-    btnNextIcon.classList.add('material-symbols-outlined');
-    btnBackIcon.classList.add('material-symbols-outlined');
-    btnDoneIcon.classList.add('material-symbols-outlined');
+    const back = iconButton('btn--back', 'arrow_back_ios');
+    back.setAttribute('aria-label', 'Back');
+    back.disabled = n === 0;
+    back.addEventListener('click', () => showStep(n - 1));
 
-    btnDone.setAttribute('commandfor', 'tutorial--dialog');
-    btnDone.appendChild(btnDoneIcon);
-    btnDone.command = "close";
-    btnDone.classList.add('btn--done');
-    btnDone.addEventListener("click", () => {
-        dialog.close();
-    });
+    const next = iconButton('btn--next', 'arrow_forward_ios');
+    next.setAttribute('aria-label', 'Next');
+    next.disabled = isLast;
+    next.addEventListener('click', () => showStep(n + 1));
 
-    btnNext.classList.add('btn--next');
-    btnNext.appendChild(btnNextIcon);
-    btnNext.disabled = 'true';
+    const close = isLast ? iconButton('btn--done', 'check') : document.createElement('button');
+    if (isLast) {
+        close.setAttribute('aria-label', 'Done');
+    } else {
+        close.type = 'button';
+        close.className = 'btn--skip';
+        close.textContent = 'Skip';
+    }
+    close.addEventListener('click', () => dialog.close());
 
-    btnBack.classList.add('btn--back');
-    btnBack.appendChild(btnBackIcon);
-    btnBack.addEventListener('click', renderTutorial_paraHighlight);
-
-    btnPanel.classList.add('btn--panel');
-
-    img.src = artefactMarkingGif;
-    h1.textContent = 'Mark a feature on the artefact';
-    p.textContent = 'Use the brush tool to draw freehand on the artefact and label the feature you\'re pointing out.';
-
-    btnPanel.replaceChildren(btnBack, btnNext, btnDone);
-    dialog.replaceChildren(img, h1, p, btnPanel);
+    const panel = document.createElement('div');
+    panel.className = 'btn--panel';
+    panel.replaceChildren(back, next, close);
+    dialog.replaceChildren(h1, p, panel);
 }
 
-document.getElementById('btn--showTut').click();
+function showTutorial() {
+    showStep(0);
+    if (!dialog.open) dialog.showModal();
+}
+
+document.getElementById('btn--showTut').addEventListener('click', showTutorial);
+showTutorial();

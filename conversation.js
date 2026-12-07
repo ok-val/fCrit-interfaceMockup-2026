@@ -1,23 +1,28 @@
-// The conversation: upload a photo, circle places on the Artefact, drag circles into the
-// message, send it, and show fCrit's turn with its circles inline and on the Artefact. Everything
-// is saved on the server as it happens (lib/api.mjs): on sign-in the page opens the most recently
-// used Artefact's Thread, and each message sends only its text and the circles first drawn for it.
-// The Artefact list across the top of the Insight Canvas holds every Artefact, most recently used
-// first, and opens any of them. Highlighting a phrase in a turn keeps it as an Insight, and hovering
-// an Insight or a turn draws Pointers to its circles. An Artefact can have several Threads: one is
-// open in the conversation, and each is a bubble on the Insight Canvas (bubbles.js). The Timeline
-// (timeline.js) can narrow the Insight Canvas to a window of time; it changes only what is shown
-// here, never the Canvas Snapshot. Texts carry marks as {<markId>}.
+// The conversation: upload a photo, expand a Thread, circle places on the Artefact, drag circles
+// into the message, send it, and show fCrit's turn with its circles inline and on the Artefact.
+// Everything sent is saved on the server as it happens (lib/api.mjs): on sign-in the page opens the
+// most recently used Artefact, and each message sends only its text and the circles first drawn for
+// it. The Artefact list across the top of the Insight Canvas holds every Artefact, most recently
+// used first, and opens any of them. Highlighting a phrase in a turn keeps it as an Insight, and
+// hovering an Insight or a turn draws Pointers to its circles. An Artefact can have several
+// Threads, each a bubble on the Insight Canvas (bubbles.js). A Thread is read and written only
+// while expanded (thread-panel.js), one at a time, and each keeps its own unsent message in this
+// browser (drafts.mjs). The Timeline (timeline.js) can narrow the Insight Canvas to a window of
+// time; it changes only what is shown here, never the Canvas Snapshot. Texts carry marks as
+// {<markId>}.
 
 import { accessToken, watchSession } from './auth.js';
 import { columnWidth, createBubbles } from './bubbles.js';
+import { createDrafts } from './drafts.mjs';
 import { clearPointers, drawPointers } from './pointers.js';
+import { createThreadPanel } from './thread-panel.js';
 import { createTimeline } from './timeline.js';
-import { activityByDay, madeOrReturnedTo, markIds, settle } from './timeline-window.js';
+import { activityByDay, madeOrReturnedTo, markIds, settle } from './timeline-window.mjs';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const DISPLAY_LONG_EDGE = 640; // px on the Insight Canvas, at no zoom
 const MIN_RADIUS = 0.025; // of the photo's long edge: a tap still makes a circle you can see
+const PRESS_WITHIN = 4; // px the pointer can move in a press on the canvas; further is a pan
 const UPLOAD_LIMIT = 4 * 1024 * 1024; // Vercel refuses request bodies over 4.5 MB
 const SERVER_FORMATS = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif', 'image/tiff'];
 
@@ -39,14 +44,21 @@ const insightMenu = document.getElementById('insight-menu');
 
 const state = {
     artefactId: null,
-    threadId: null, // the Thread open in the conversation
-    threads: new Map(), // threadId -> { threadId, n, startedAt, bubble, turns }: every Thread on the Artefact, oldest first
+    expandedId: null, // the Thread that is expanded, if any
+    // threadId -> { threadId, n, startedAt, bubble, turns }: every Thread on the Artefact, oldest
+    // first. While a message is on its way a Thread also has `sending` (its text), and after one
+    // went wrong a `notice` ({ text } in fCrit's voice, or { error, details }), until the next send.
+    threads: new Map(),
     photo: null, // { b64, width, height }
-    marks: new Map(), // id -> { id, cx, cy, r, author, turn }; turn is null until a saved message uses it
+    // id -> { id, cx, cy, r, author, turn }. turn is null for a circle of the expanded Thread's
+    // draft, until a saved message uses it; other Threads' drafts are put away (drafts.mjs).
+    marks: new Map(),
     insights: new Map(), // id -> { id, threadId, turn, start, end, phrase, author, keptAt }: a span of the turn's text
     timeWindow: null, // the Timeline's { start, end } days, or null to show everything
     busy: false,
 };
+
+const drafts = createDrafts(window.localStorage);
 
 function setStatus(text, isError = false) {
     statusLine.textContent = text;
@@ -112,12 +124,14 @@ uploadInput.addEventListener('change', async () => {
     refreshArtefactList();
 });
 
-// ---------- opening a saved Thread ----------
+// ---------- opening a saved Artefact ----------
 
+// Drafts stay in the browser as they were last kept.
 function clearPage() {
     arm(false);
-    Object.assign(state, { artefactId: null, threadId: null, threads: new Map(), photo: null, marks: new Map(), insights: new Map(), timeWindow: null });
+    Object.assign(state, { artefactId: null, expandedId: null, threads: new Map(), photo: null, marks: new Map(), insights: new Map(), timeWindow: null });
     bubbles.clear();
+    panel.close();
     showTimeline();
     newThread.hidden = true;
     hoverWords(null);
@@ -126,11 +140,10 @@ function clearPage() {
     chatInput.replaceChildren();
     marksSvg.replaceChildren();
     artefact.hidden = true;
-    chatInput.dataset.placeholder = 'Upload a photo of an Artefact to start.';
 }
 
-// On sign-in (or reload), open the most recently used Artefact's Thread as it was saved, or the
-// Thread picked from the Artefact list. Opening waits while an upload or a send is under way.
+// On sign-in (or reload), open the most recently used Artefact as it was saved, or the one picked
+// from the Artefact list (by one of its Threads). Opening waits while an upload or a send is under way.
 async function openSaved(threadId = null) {
     if (state.busy) return;
     state.busy = true;
@@ -176,12 +189,7 @@ function pickArtefact({ artefactId, threadId }) {
         setStatus('Wait for fCrit to finish, then open another Artefact.', true);
         return;
     }
-    // Opening another Artefact clears the message box and any circle not yet sent.
-    if (readMessage()) {
-        setStatus('Send or clear your message first: opening another Artefact would lose it.', true);
-        return;
-    }
-    openSaved(threadId);
+    openSaved(threadId); // an unsent message waits in its Thread's draft
 }
 
 // The tiles are placeholders until the list's visual design is settled.
@@ -209,11 +217,13 @@ async function refreshArtefactList() {
     // A list that won't load leaves the open Artefact usable; the next refresh tries again.
 }
 
-/** Show a Thread from the server, with its Artefact and the Artefact's other Threads (a ThreadView, lib/api.mjs). */
+/**
+ * Show an Artefact from the server, by one of its Threads (a ThreadView, lib/api.mjs). Every Thread
+ * is collapsed; only an Artefact with nothing said yet starts with its Thread expanded.
+ */
 function showThread({ artefactId, photo, marks, otherThreads, ...thread }) {
     clearPage();
     Object.assign(state, { artefactId, photo });
-    chatInput.dataset.placeholder = 'What can you see? Circle a place with the brush, then drag the circle in here.';
 
     const scale = DISPLAY_LONG_EDGE / Math.max(photo.width, photo.height);
     artefact.style.width = `${photo.width * scale}px`;
@@ -237,10 +247,11 @@ function showThread({ artefactId, photo, marks, otherThreads, ...thread }) {
         drawMark(m);
     }
     newThread.hidden = false;
-    openInConversation(thread.threadId);
+    if ([...state.threads.values()].some((t) => t.turns.length)) showInsightCanvas();
+    else expand(thread.threadId);
 }
 
-// ---------- the Artefact's Threads: one open in the conversation, each a bubble on the Insight Canvas ----------
+// ---------- the Artefact's Threads: each a bubble on the Insight Canvas, one expanded at a time ----------
 
 /** Take in a Thread from the server (a BubbleView, lib/api.mjs). */
 function addThread({ insights, ...thread }) {
@@ -250,7 +261,20 @@ function addThread({ insights, ...thread }) {
 
 const turnClass = (turn) => (turn.author === 'user' ? 'turn--user' : 'turn--ai');
 
-// What the Timeline's window leaves on the Insight Canvas (madeOrReturnedTo, timeline-window.js),
+const titleOf = (thread) => [`Thread ${thread.n}`, thread.startedAt && dayLabel(thread.startedAt)].filter(Boolean).join(' · ');
+
+// The Thread with the latest turn, if it is known when turns were said.
+function lastTalkedIn() {
+    let last = null;
+    let latest = -Infinity;
+    for (const { threadId, turns } of state.threads.values()) {
+        const at = Date.parse(turns.at(-1)?.saidAt);
+        if (at > latest) [last, latest] = [threadId, at];
+    }
+    return last;
+}
+
+// What the Timeline's window leaves on the Insight Canvas (madeOrReturnedTo, timeline-window.mjs),
 // or null when everything is shown.
 let shown = null;
 
@@ -277,15 +301,7 @@ function showTimeline() {
 const bubbles = createBubbles({
     container: document.getElementById('bubbles'),
     canvas: viewport,
-    titleOf: (thread) => [`Thread ${thread.n}`, thread.startedAt && dayLabel(thread.startedAt)].filter(Boolean).join(' · '),
-    turnsOf: (thread) =>
-        thread.turns.map((turn) => {
-            const li = document.createElement('li');
-            li.className = turnClass(turn);
-            fillTurn(li, turn, thread.threadId);
-            registerTurn(li, turn, thread.threadId);
-            return li;
-        }),
+    titleOf,
     insightsOf: (thread) =>
         [...state.insights.values()]
             .filter((i) => i.threadId === thread.threadId && (shown?.insights.has(i.id) ?? true))
@@ -297,16 +313,23 @@ const bubbles = createBubbles({
                 return li;
             }),
     noInsights: () => (shown ? 'No Insights kept in this time.' : 'No Insights yet.'),
+    notesOf: (thread) => [
+        thread.threadId === lastTalkedIn() && 'last talked in',
+        drafts.has(thread.threadId) && 'unsent message',
+    ].filter(Boolean),
     isShown: (thread) => shown?.threads.has(thread.threadId) ?? true,
-    onContinue: (threadId) => pickThread(threadId),
+    onExpand: (threadId) => {
+        expand(threadId);
+        setStatus('');
+    },
     onMove: async (threadId, { x, y }) => {
         const res = await callServer('PUT', '/api/thread', JSON.stringify({ threadId, x, y }), { 'Content-Type': 'application/json' });
         if (!res.ok) setStatus(`Where you put the bubble was not saved. ${res.error}`, true);
     },
 });
 
-// Show the Insight Canvas as it now is, in the Timeline's window. A circle not yet sent is always
-// shown.
+// Show the Insight Canvas as it now is, in the Timeline's window. A circle of the expanded Thread's
+// draft is always shown.
 function showInsightCanvas() {
     clearHover(); // what was hovered is about to be replaced
     showTimeline();
@@ -315,30 +338,66 @@ function showInsightCanvas() {
         markEl(id)?.classList.toggle('is-out', !!shown && mark.turn !== null && !shown.marks.has(id));
     }
     const { width } = artefact.getBoundingClientRect();
-    bubbles.show([...state.threads.values()], state.threadId, { width, scale: width / state.photo.width });
+    bubbles.show([...state.threads.values()], state.expandedId, { width, scale: width / state.photo.width });
 }
 
-// The message box and the circles stay as they are: they belong to the Artefact, so a message begun
-// in one Thread can be sent in another.
-function openInConversation(threadId) {
-    const thread = state.threads.get(threadId);
-    state.threadId = threadId;
-    closeInsightMenu();
-    chatThread.replaceChildren();
-    for (const t of thread.turns) renderTurn(t, turnClass(t), { scroll: false });
+const panel = createThreadPanel({
+    panel: document.getElementById('expanded-thread'),
+    bar: document.getElementById('expanded-thread--bar'),
+    title: document.getElementById('expanded-thread--title'),
+    stage: document.querySelector('.stage'),
+    controls: document.querySelector('.canvas-top'),
+});
+
+// Expand a Thread, to read it and write in it: its whole conversation, and its draft as it was
+// left. The one that was expanded goes back to its resting place.
+function expand(threadId) {
+    if (threadId === state.expandedId) return;
+    collapse({ redraw: false });
+    state.expandedId = threadId;
+    panel.open(titleOf(state.threads.get(threadId)));
+    showDraft();
+    showTurns();
     showInsightCanvas();
-    chatThread.lastElementChild?.scrollIntoView({ block: 'end' });
-}
-
-function pickThread(threadId) {
-    if (state.busy) {
-        setStatus('Wait for fCrit to finish, then open another Thread.', true);
-        return;
-    }
-    openInConversation(threadId);
-    setStatus('');
     chatInput.focus();
 }
+
+// Send the expanded Thread back to its resting place. Its draft is put away, and its circles leave
+// the photo.
+function collapse({ redraw = true } = {}) {
+    if (!state.expandedId) return;
+    keepDraft();
+    arm(false);
+    closeInsightMenu();
+    clearHover();
+    for (const [id, mark] of state.marks) {
+        if (mark.turn !== null) continue;
+        markEl(id)?.remove();
+        state.marks.delete(id);
+    }
+    state.expandedId = null;
+    panel.close();
+    chatThread.replaceChildren();
+    chatInput.replaceChildren();
+    if (redraw) showInsightCanvas();
+}
+
+document.getElementById('expanded-thread--collapse').addEventListener('click', () => collapse());
+
+// A press on the Insight Canvas collapses the expanded Thread. Panning is not a press, and neither
+// is circling or dragging a circle or a bubble, which never reach the canvas.
+(function pressingTheCanvas() {
+    let press = null;
+
+    viewport.addEventListener('pointerdown', (e) => {
+        press = armed || e.button !== 0 ? null : { x: e.clientX, y: e.clientY };
+    });
+    viewport.addEventListener('pointerup', (e) => {
+        if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) < PRESS_WITHIN) collapse();
+        press = null;
+    });
+    viewport.addEventListener('pointercancel', () => (press = null));
+})();
 
 newThread.addEventListener('click', async () => {
     if (state.busy) {
@@ -356,9 +415,10 @@ newThread.addEventListener('click', async () => {
     }
     const { thread } = res.data;
     const isNew = !state.threads.has(thread.threadId);
-    addThread(thread);
-    pickThread(thread.threadId);
+    if (isNew) addThread(thread);
+    expand(thread.threadId);
     showEverything();
+    setStatus('');
     if (!isNew) setStatus('This Thread is still empty: start here.');
 });
 
@@ -383,8 +443,11 @@ function drawMark(mark) {
 
 const markEl = (id) => marksSvg.querySelector(`[data-mark-id="${CSS.escape(id)}"]`);
 
-function setDraft(id, isDraft) {
-    markEl(id)?.classList.toggle('is-draft', isDraft);
+// A mark the server has saved, drawn as it now is.
+function saveMark(mark) {
+    state.marks.set(mark.id, mark);
+    markEl(mark.id)?.remove();
+    drawMark(mark);
 }
 
 // Hovering a circle inline lights up its circle on the Artefact.
@@ -398,7 +461,7 @@ function linkHover(el, id) {
 // pointer, so words taken off the page can't stay lit.
 let hoveredWords = null;
 
-const TURN = '#chat-thread > li, .bubble--turns > li'; // a turn, in the conversation or in a bubble
+const TURN = '#chat-thread > li'; // a turn, in the expanded Thread
 
 function turnCircles(words) {
     const shown = words.closest(TURN);
@@ -462,8 +525,9 @@ function fitCircle(points) {
 
 let armed = false;
 
+// The brush is in the expanded Thread's message box: a circle can be drawn only while one is expanded.
 function arm(on) {
-    armed = on && !!state.photo;
+    armed = on && !!state.expandedId;
     brush.setAttribute('aria-pressed', String(armed));
     viewport.classList.toggle('armed', armed); // stops panning (script.js)
     document.body.classList.toggle('freehand-drawing', armed);
@@ -471,10 +535,6 @@ function arm(on) {
 
 brush.addEventListener('click', (e) => {
     e.preventDefault();
-    if (!state.photo) {
-        setStatus('Upload a photo of an Artefact first.', true);
-        return;
-    }
     arm(!armed);
 });
 
@@ -506,6 +566,7 @@ brush.addEventListener('click', (e) => {
         points = trail = null;
         state.marks.set(mark.id, mark);
         drawMark(mark);
+        keepDraft();
         arm(false);
         setStatus('Drag the circle into your message, where you mean it.');
     });
@@ -554,14 +615,16 @@ function dropInlineMark(id, x, y) {
     const after = document.createRange();
     after.setStartAfter(space);
     sel.addRange(after);
+    keepDraft();
 }
 
-// Circles on the Artefact, and circles in sent turns, can be dragged into the message.
+// Circles on the Artefact, and circles in sent turns, can be dragged into the message, so only
+// while a Thread is expanded.
 function makeMarkDraggable(el, id) {
     let ghost = null;
 
     el.addEventListener('pointerdown', (e) => {
-        if (armed || e.button !== 0) return;
+        if (armed || e.button !== 0 || !state.expandedId) return;
         e.preventDefault();
         e.stopPropagation(); // don't pan the canvas
         el.setPointerCapture(e.pointerId);
@@ -610,6 +673,61 @@ function readMessage() {
     return text.replace(/ /g, ' ').trim();
 }
 
+// A message's text as it goes in the message box.
+function messageNodes(text) {
+    return text.split(/\{([^{}]+)\}/).flatMap((piece, i) => {
+        if (i % 2) return [inlineMark(piece, { editable: true })];
+        return piece.split('\n').flatMap((line, n) => [...(n ? [document.createElement('br')] : []), document.createTextNode(line)]);
+    });
+}
+
+// ---------- drafts: each Thread's unsent message and circles, kept in this browser ----------
+
+const circleOf = ({ id, cx, cy, r }) => ({ id, cx, cy, r });
+
+// Keep the expanded Thread's draft as it now is: the message, and every circle not yet sent,
+// dragged into the message or not.
+function keepDraft() {
+    if (!state.expandedId) return;
+    const marks = [...state.marks.values()].filter((mark) => mark.turn === null).map(circleOf);
+    drafts.keep(state.expandedId, { text: readMessage(), marks });
+}
+
+// Bring back the expanded Thread's draft: its message in the box, its circles on the photo.
+function showDraft() {
+    const { text, marks } = drafts.of(state.expandedId);
+    for (const circle of marks) {
+        if (state.marks.has(circle.id)) continue; // sent since it was kept
+        const mark = { ...circle, author: 'user', turn: null };
+        state.marks.set(mark.id, mark);
+        drawMark(mark);
+    }
+    chatInput.replaceChildren(...messageNodes(text));
+}
+
+// A message that was not saved goes back in its Thread's draft, before anything written since.
+function returnToDraft(threadId, message) {
+    if (threadId === state.expandedId) {
+        chatInput.prepend(...messageNodes(message), document.createTextNode(' '));
+        keepDraft();
+        return;
+    }
+    const { text, marks } = drafts.of(threadId);
+    drafts.keep(threadId, { text: [message, text].filter(Boolean).join(' '), marks });
+}
+
+// The circles of a saved message are no longer part of its Thread's draft.
+function dropSentFromDraft(threadId) {
+    if (threadId === state.expandedId) {
+        keepDraft();
+        return;
+    }
+    const { text, marks } = drafts.of(threadId);
+    drafts.keep(threadId, { text, marks: marks.filter((circle) => !state.marks.has(circle.id)) });
+}
+
+chatInput.addEventListener('input', keepDraft);
+
 function insightEl(insight) {
     const el = document.createElement('mark');
     el.className = `insight insight--${insight.author}`;
@@ -653,13 +771,7 @@ function fillTurn(li, turn, threadId) {
 
 const tagLength = (id) => [...`{${id}}`].length;
 
-// A saved turn on the page, in the conversation or a bubble: its phrases can be kept.
-function registerTurn(li, turn, threadId) {
-    li.dataset.threadId = threadId;
-    li.dataset.turn = turn.n;
-}
-
-// Every saved turn on the page.
+// Every saved turn on the page: its phrases can be kept.
 const shownTurns = () =>
     [...document.querySelectorAll(TURN)]
         .filter((li) => li.dataset.turn)
@@ -668,106 +780,107 @@ const shownTurns = () =>
             return { li, threadId, turn: state.threads.get(threadId).turns.find((t) => t.n === Number(li.dataset.turn)) };
         });
 
-function renderTurn(turn, className, { scroll = true } = {}) {
+function turnEl(className, text = '') {
     const li = document.createElement('li');
     li.className = className;
-    fillTurn(li, turn, state.threadId);
-    if (turn.n) registerTurn(li, turn, state.threadId);
-    chatThread.appendChild(li);
-    if (scroll) li.scrollIntoView({ block: 'end', behavior: 'smooth' });
+    li.textContent = text;
     return li;
 }
 
-function renderError(error, details = []) {
-    const li = document.createElement('li');
-    li.className = 'turn--error';
-    li.textContent = error;
+function errorEl({ error, details = [] }) {
+    const li = turnEl('turn--error', error);
     if (details.length) {
         const ul = document.createElement('ul');
-        for (const d of details) {
-            const item = document.createElement('li');
-            item.textContent = d;
-            ul.appendChild(item);
-        }
+        ul.append(...details.map((d) => turnEl('', d)));
         li.appendChild(ul);
     }
-    chatThread.appendChild(li);
-    li.scrollIntoView({ block: 'end', behavior: 'smooth' });
+    return li;
 }
 
+// Show the expanded Thread's whole conversation, down to its end: its saved turns, then a message
+// on its way, or what went wrong with the last one.
+function showTurns() {
+    const thread = state.threads.get(state.expandedId);
+    clearHover();
+    const said = (turn, className) => {
+        const li = turnEl(className);
+        fillTurn(li, turn, thread.threadId);
+        return li;
+    };
+    const turns = thread.turns.map((turn) => {
+        const li = said(turn, turnClass(turn));
+        li.dataset.threadId = thread.threadId;
+        li.dataset.turn = turn.n;
+        return li;
+    });
+    if (thread.sending) turns.push(said({ text: thread.sending }, 'turn--user'), turnEl('turn--ai turn--pending', 'fCrit is looking…'));
+    else if (thread.notice?.error) turns.push(errorEl(thread.notice));
+    else if (thread.notice) turns.push(said(thread.notice, 'turn--ai turn--unsaved'));
+    else if (!turns.length) turns.push(turnEl('turn--empty', 'Nothing said yet.'));
+    chatThread.replaceChildren(...turns);
+    chatThread.scrollTop = chatThread.scrollHeight;
+}
+
+// Send the expanded Thread's message. The Thread can be collapsed, and another expanded, before
+// fCrit answers: the reply is there when it is expanded again.
 async function send() {
-    if (state.busy) return;
-    if (!state.photo) {
-        setStatus('Upload a photo of an Artefact first.', true);
-        return;
-    }
+    const thread = state.threads.get(state.expandedId);
+    if (!thread) return;
     const message = readMessage();
     if (!message) return;
-    const thread = state.threads.get(state.threadId);
+    if (state.busy) {
+        setStatus('Wait for fCrit to finish, then send your message.', true);
+        return;
+    }
+    const { threadId } = thread;
     const sentAt = new Date().toISOString();
+    // Only the circles this message uses are sent: one drawn and never dragged in stays a draft.
+    const marks = [...new Set(markIds(message))]
+        .map((id) => state.marks.get(id))
+        .filter((mark) => mark?.turn === null)
+        .map(circleOf);
 
-    chatThread.querySelectorAll('.turn--error, .turn--unsaved').forEach((li) => li.remove());
-    const used = markIds(message);
-    const madeNow = [...new Set(used)].filter((id) => state.marks.get(id)?.turn === null);
-
-    const draft = [...chatInput.childNodes];
     chatInput.replaceChildren();
-    const userLi = renderTurn({ text: message }, 'turn--user');
-    const pending = document.createElement('li');
-    pending.className = 'turn--ai turn--pending';
-    pending.textContent = 'fCrit is looking…';
-    chatThread.appendChild(pending);
+    keepDraft(); // its circles stay in the draft until the message is saved
+    thread.sending = message;
+    thread.notice = null;
     state.busy = true;
+    showTurns();
     showEverything();
+    setStatus('');
 
-    const marks = madeNow.map((id) => {
-        const { cx, cy, r } = state.marks.get(id);
-        return { id, cx, cy, r };
-    });
-    const res = await callServer('POST', '/api/turn', JSON.stringify({ threadId: state.threadId, message, marks }), {
+    const res = await callServer('POST', '/api/turn', JSON.stringify({ threadId, message, marks }), {
         'Content-Type': 'application/json',
     });
     state.busy = false;
-    pending.remove();
-    if (state.threadId !== thread.threadId) return; // signed out meanwhile
+    if (state.threads.get(threadId) !== thread) return; // signed out meanwhile
+    thread.sending = null;
 
     // The user's turn is saved unless the request was refused outright.
     const userTurn = res.ok ? res.data.userTurn : res.data?.userTurn;
     if (userTurn) {
-        for (const m of userTurn.marks) {
-            state.marks.set(m.id, m);
-            setDraft(m.id, false);
-        }
+        userTurn.marks.forEach(saveMark);
         thread.turns.push({ ...userTurn, saidAt: sentAt });
-        registerTurn(userLi, userTurn, thread.threadId);
-        showEverything();
+        dropSentFromDraft(threadId);
         refreshArtefactList(); // a saved turn makes this Artefact the most recently used
     } else {
-        // Nothing of this exchange is kept: the message goes back in the box to send again.
-        userLi.remove();
-        chatInput.replaceChildren(...draft);
+        // Nothing of this exchange is kept: the message goes back in the draft to send again.
+        returnToDraft(threadId, message);
     }
     if (res.status === 429) {
         // The daily turn limit: fCrit says so in its own voice. Nothing was saved, so the line
-        // goes on the next send or reload, and the message waits in the box for tomorrow.
-        renderTurn({ text: res.error }, 'turn--ai turn--unsaved');
-        return;
-    }
-    if (!res.ok) {
+        // goes on the next send or reload, and the message waits in the draft for tomorrow.
+        thread.notice = { text: res.error };
+    } else if (!res.ok) {
         // If fCrit's reply could not be used, the user's words stay saved and they can write again.
-        renderError(res.status === 401 ? 'You are signed out. Sign in again to carry on.' : res.error, res.details);
-        return;
+        thread.notice = { error: res.status === 401 ? 'You are signed out. Sign in again to carry on.' : res.error, details: res.details };
+    } else {
+        const { turn } = res.data;
+        turn.marks.forEach(saveMark);
+        thread.turns.push({ ...turn, saidAt: new Date().toISOString() });
     }
-
-    const { turn } = res.data;
-    for (const m of turn.marks) {
-        state.marks.set(m.id, m);
-        drawMark(m);
-    }
-    thread.turns.push({ ...turn, saidAt: new Date().toISOString() });
-    renderTurn(turn, 'turn--ai');
+    if (threadId === state.expandedId) showTurns();
     showEverything();
-    setStatus('');
 }
 
 // ---------- Insights: highlighting a phrase keeps it ----------
@@ -800,10 +913,10 @@ function spanIn({ li, threadId, turn }, selected) {
     return phrase ? { threadId, turn: turn.n, start, end, phrase, author: turn.author } : null;
 }
 
-// Show a turn's Insights as they now are, in the conversation and in its Thread's bubble.
+// Show a turn's Insights as they now are, in the expanded Thread and in its Thread's bubble.
 function refreshInsights({ threadId, turn: n }) {
     for (const { li, threadId: id, turn } of shownTurns()) {
-        if (id === threadId && turn.n === n && chatThread.contains(li)) fillTurn(li, turn, threadId);
+        if (id === threadId && turn.n === n) fillTurn(li, turn, threadId);
     }
     showInsightCanvas();
 }
@@ -852,7 +965,7 @@ function closeInsightMenu() {
     let menuInsight = null;
 
     document.addEventListener('mousedown', (e) => {
-        selecting = e.button === 0 && !!e.target.closest('#window--chat-thread, .bubble--turns');
+        selecting = e.button === 0 && !!e.target.closest('#chat-thread');
         highlighted = false;
     });
 
@@ -906,6 +1019,7 @@ function closeInsightMenu() {
 watchSession({
     onSignedIn: () => openSaved(),
     onSignedOut: () => {
+        drafts.clear();
         clearPage();
         showArtefactList([]);
         setStatus('');

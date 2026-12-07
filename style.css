@@ -85,8 +85,8 @@ h6 {
     --btn-hover-color: #ededed;
     --border-radius: 6px;
     --dialogue-padding: 8px 14px;
-    --canvas-width: 2000px;
-    --canvas-height: 2000px;
+    --canvas-width: 3000px;
+    --canvas-height: 3000px;
     --bubble-width: 230px;
 
     --chat-thread-bg-color: #F5F4F0;
@@ -110,25 +110,22 @@ main {
     gap: var(--grid-gap);
     position: relative;
 
-    grid-template-columns: minmax(66ch, 95ch) minmax(300px, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
 }
 
+/* The logo and the tutorial button, at the top-left of the Insight Canvas */
 header {
-    position: absolute;
-    padding: 20px 20px;
-    width: 100%;
-    border-bottom: 1px solid var(--border-color);
-
     display: flex;
-    justify-content: space-between;
     align-items: center;
-    /* grid-template-columns: 8ch 16ch; */
+    gap: 16px;
+    padding: 6px 8px 6px 12px;
 
     color: grey;
     background-color: var(--chat-thread-bg-color);
-
-    border-radius: var(--border-radius) var(--border-radius) 0 0;
     border: 1px solid var(--border-color);
+    border-radius: var(--border-radius);
+    pointer-events: auto;
 }
 
 #logo {
@@ -152,6 +149,7 @@ header {
 
 
 #tutorial--dialog {
+    max-width: min(64ch, calc(100% - 32px));
     border: 1px solid var(--border-color);
     border-radius: var(--border-radius);
     padding: 28px;
@@ -271,38 +269,81 @@ button {
     background-color: rgba(125, 125, 125, 0.673);
 }
 
-#canvas--conversation {
-    position: relative;
-    display: grid;
-    grid-template-rows: 10fr 1fr;
-    gap: var(--grid-gap);
-}
+/* The expanded Thread (thread-panel.js): on the screen, not the canvas, so it stays put while the
+   canvas pans. It starts at the right edge, from below the top controls to just above the
+   Timeline; once dragged, its left and top are set on it. */
 
-/* Chat thread */
-
-#window--chat-thread {
-    background-color: var(--chat-thread-bg-color);
-    border: 1px solid var(--border-color);
-    border-radius: var(--border-radius);
-    padding: 20px 20px;
+#expanded-thread {
+    position: absolute;
+    top: var(--below-controls, 12px);
+    right: 12px;
+    bottom: 12px;
+    width: 380px;
+    max-width: calc(100% - 24px);
 
     display: flex;
-    flex-direction: column-reverse;
+    flex-direction: column;
+
+    background-color: var(--chat-thread-bg-color);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    box-shadow: 2px 3px 16px rgba(82, 82, 82, 0.28);
+}
+
+#expanded-thread[hidden] {
+    display: none;
+}
+
+#expanded-thread--bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px 8px 14px;
+    border-bottom: 1px solid var(--border-color);
+
+    font-weight: 600;
+    color: #6a655f;
+    cursor: grab;
+    user-select: none;
+    touch-action: none;
+}
+
+#expanded-thread--title {
+    flex: 1;
+}
+
+#expanded-thread--bar button {
+    font-weight: 400;
+    font-size: 0.85em;
+    color: inherit;
+    cursor: pointer;
+}
+
+#expanded-thread--bar button:hover {
+    background-color: var(--btn-hover-color);
 }
 
 #chat-thread {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
     list-style-type: none;
-    padding: 0;
+    padding: 12px;
 
     display: flex;
     gap: 8px;
     flex-direction: column;
 }
 
-#chat-thread li {
+#chat-thread > li {
+    flex-shrink: 0;
     padding: var(--dialogue-padding);
-    max-width: 66ch;
+    max-width: 92%;
+    overflow-wrap: anywhere;
+}
 
+#chat-thread > .turn--empty {
+    color: #9b9b9b;
 }
 
 /* Insights: kept phrases, coloured by who wrote the words */
@@ -394,7 +435,7 @@ button {
     visibility: visible;
     opacity: 1;
     top: 50%;
-    right: 120%;
+    left: 120%;
     transform: translateY(-50%);
 }
 
@@ -460,15 +501,15 @@ button {
 
 #window--chat-input {
     position: relative;
-    display: flex;
-    flex-direction: column;
+    padding: 0 12px 12px;
 }
 
 #chat-input {
-    /* padding: var(--dialogue-padding); */
-    flex: 1 1 100%;
+    min-height: 84px;
+    max-height: 180px;
+    overflow-y: auto;
     background-color: white;
-    padding: 12px 14px 24px 14px;
+    padding: 12px 14px 38px 14px;
     border: 1px solid var(--border-color);
     border-radius: var(--border-radius);
 
@@ -496,8 +537,8 @@ button {
     align-items: center;
     gap: 4px;
 
-    bottom: 10px;
-    left: 14px;
+    bottom: 20px;
+    left: 22px;
 }
 
 .material-symbols-outlined {
@@ -505,8 +546,17 @@ button {
     scale: 0.85;
 }
 
+#freehand-toggle[aria-pressed="true"] {
+    background-color: #6a655f;
+}
+
+#freehand-toggle[aria-pressed="true"] .material-symbols-outlined {
+    color: white;
+}
+
 #freehand-toggle {
     position: relative;
+    background-color: white;
     border: 1px solid var(--border-color);
     display: flex;
     justify-items: center;
@@ -538,11 +588,19 @@ button {
 }
 
 
-/* viewport panning config */
-.viewport {
+/* The stage: the Insight Canvas, with the controls and the expanded Thread over it */
+.stage {
     position: relative;
     flex: 1;
     min-height: 0;
+    overflow: hidden;
+    border-radius: var(--border-radius);
+}
+
+/* viewport panning config */
+.viewport {
+    position: absolute;
+    inset: 0;
     margin: 0;
     overflow: hidden;
     cursor: grab;
@@ -554,13 +612,11 @@ button {
 
 .world {
     position: absolute;
-    /* Pre-offet */
+    /* Centred across the viewport before any panning. Its top doesn't follow the viewport's
+       height, so the Artefact stays put when the Timeline opens or folds. */
     /* LATER: Could use a view marque feature */
-    top: -800px;
-    left: -1005px;
-    /* top: 0px; */
-    /* left: 0px; */
-    /* 2000x2000 canvas space */
+    top: calc(400px - var(--canvas-height) / 2);
+    left: calc(50% - var(--canvas-width) / 2);
     width: var(--canvas-width);
     height: var(--canvas-height);
     /* setPointerCapture will handle this later in JS */
@@ -689,12 +745,17 @@ button {
     touch-action: none;
 }
 
+/* Its Thread is expanded: a dashed outline marks where it rests, and the canvas is pressed through it */
 .bubble.is-expanded {
-    width: 290px;
+    background-color: transparent;
+    border-style: dashed;
+    border-color: #6a655f;
+    box-shadow: none;
+    cursor: inherit;
 }
 
-.bubble.is-open {
-    border-color: #6a655f;
+.bubble.is-expanded > * {
+    visibility: hidden;
 }
 
 /* Outside the Timeline's window */
@@ -730,22 +791,24 @@ button {
     flex: 1;
 }
 
-.bubble--open {
-    font-weight: 600;
+.bubble--note {
+    margin: -4px 0 6px;
+    font-size: 0.85em;
+    color: #8a8580;
+}
+
+.bubble--head button {
+    cursor: pointer;
 }
 
 .bubble--head button:hover {
     background-color: var(--btn-hover-color);
 }
 
-.bubble--insights,
-.bubble--turns {
+.bubble--insights {
     display: flex;
     padding: 0;
     list-style: none;
-}
-
-.bubble--insights {
     flex-direction: column;
     align-items: flex-start;
     gap: 4px;
@@ -753,23 +816,6 @@ button {
 
 .bubble--insights .insight {
     padding: 1px 6px;
-    overflow-wrap: anywhere;
-}
-
-.bubble--turns {
-    flex-direction: column;
-    gap: 6px;
-    max-height: 320px;
-    overflow-y: auto;
-    cursor: auto;
-    user-select: text;
-    touch-action: auto;
-}
-
-.bubble--turns > li {
-    flex-shrink: 0;
-    max-width: 100%;
-    padding: 5px 8px;
     overflow-wrap: anywhere;
 }
 
@@ -893,11 +939,7 @@ button {
     border-left: 2px solid var(--ink);
 }
 
-/* Upload and status, over the canvas */
-
-#insight--conversation {
-    position: relative;
-}
+/* The top controls, over the canvas: logo and tutorial, the Artefact list, upload and status */
 
 .canvas-top {
     position: absolute;

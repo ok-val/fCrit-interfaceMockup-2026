@@ -1,5 +1,5 @@
 // Pointers: plain curved lines from words (an Insight or a turn) to the rims of the circles they
-// are about. They are drawn over the whole page, since they run from the conversation to the
+// are about. They are drawn over the whole page, since they run from the expanded Thread to the
 // Insight Canvas, and only while something is hovered (conversation.js).
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -21,7 +21,7 @@ function leave(words, circleX) {
     const whole = words.getBoundingClientRect();
     const toRight = circleX >= (whole.left + whole.right) / 2;
     const line = toRight ? lines.at(-1) : lines[0];
-    const shown = words.closest('.bubble--turns')?.getBoundingClientRect() ?? { top: 0, bottom: window.innerHeight };
+    const shown = words.closest('#chat-thread')?.getBoundingClientRect() ?? { top: 0, bottom: window.innerHeight };
     return { x: toRight ? line.right : line.left, y: clamp((line.top + line.bottom) / 2, shown.top, shown.bottom), side: toRight ? 1 : -1 };
 }
 

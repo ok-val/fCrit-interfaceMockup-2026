@@ -1,9 +1,9 @@
 // The Timeline: a calendar strip along the bottom of the Insight Canvas, with a bar for each day
 // with activity. Clicking a month, dragging across a stretch or dragging an edge sets the window,
 // which always starts and ends on days with activity. What a window shows is worked out in
-// timeline-window.js.
+// timeline-window.mjs.
 
-import { inWindow } from './timeline-window.js';
+import { inWindow } from './timeline-window.mjs';
 
 const DRAG_FROM = 4; // px the pointer moves before a press is a drag
 const GAP = 0.025; // a run of empty months, as a share of the width of all the months with activity

@@ -84,6 +84,8 @@
                     <div class="artefact" hidden>
                         <img id="artefact-photo" draggable="false" alt="The Artefact">
                         <svg id="artefact-marks" xmlns="http://www.w3.org/2000/svg"></svg>
+                        <!-- Each Thread on the Artefact (bubbles.js) -->
+                        <div id="bubbles"></div>
                     </div>
                 </div>
             </figure>
@@ -102,6 +104,10 @@
                         <span class="material-symbols-outlined">add_photo_alternate</span>
                         <span>Upload a photo</span>
                     </label>
+                    <button type="button" id="new-thread" class="upload-panel--button" hidden>
+                        <span class="material-symbols-outlined">add_comment</span>
+                        <span>New Thread</span>
+                    </button>
                     <p id="status" role="status">Upload a photo of an Artefact to start.</p>
                     <button type="button" id="sign-out" class="upload-panel--button" hidden>Sign out</button>
                 </div>

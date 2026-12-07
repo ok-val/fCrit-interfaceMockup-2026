@@ -4,9 +4,12 @@
 // used Artefact's Thread, and each message sends only its text and the circles first drawn for it.
 // The Artefact list across the top of the Insight Canvas holds every Artefact, most recently used
 // first, and opens any of them. Highlighting a phrase in a turn keeps it as an Insight, and hovering
-// an Insight or a turn draws Pointers to its circles. Texts carry marks as {<markId>}.
+// an Insight or a turn draws Pointers to its circles. An Artefact can have several Threads: one is
+// open in the conversation, and each is a bubble on the Insight Canvas (bubbles.js). Texts carry
+// marks as {<markId>}.
 
 import { accessToken, watchSession } from './auth.js';
+import { columnWidth, createBubbles } from './bubbles.js';
 import { clearPointers, drawPointers } from './pointers.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -28,14 +31,16 @@ const brush = document.getElementById('freehand-toggle');
 const artefactList = document.getElementById('artefact-list');
 const listToggle = document.getElementById('artefact-list--toggle');
 const listTiles = document.getElementById('artefact-list--list');
+const newThread = document.getElementById('new-thread');
 const insightMenu = document.getElementById('insight-menu');
 
 const state = {
-    threadId: null,
+    artefactId: null,
+    threadId: null, // the Thread open in the conversation
+    threads: new Map(), // threadId -> { threadId, n, startedAt, bubble, turns }: every Thread on the Artefact, oldest first
     photo: null, // { b64, width, height }
     marks: new Map(), // id -> { id, cx, cy, r, author, turn }; turn is null until a saved message uses it
-    turns: new Map(), // n -> { turn, li }: the Thread's saved turns and where each is shown
-    insights: new Map(), // id -> { id, turn, start, end, author }: a span of the turn's text
+    insights: new Map(), // id -> { id, threadId, turn, start, end, phrase, author }: a span of the turn's text
     busy: false,
 };
 
@@ -107,7 +112,9 @@ uploadInput.addEventListener('change', async () => {
 
 function clearPage() {
     arm(false);
-    Object.assign(state, { threadId: null, photo: null, marks: new Map(), turns: new Map(), insights: new Map() });
+    Object.assign(state, { artefactId: null, threadId: null, threads: new Map(), photo: null, marks: new Map(), insights: new Map() });
+    bubbles.clear();
+    newThread.hidden = true;
     hoverWords(null);
     closeInsightMenu();
     chatThread.replaceChildren();
@@ -158,8 +165,8 @@ function dayLabel(iso) {
     return day.toLocaleDateString(undefined, { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) });
 }
 
-function pickArtefact(threadId) {
-    if (threadId === state.threadId) return;
+function pickArtefact({ artefactId, threadId }) {
+    if (artefactId === state.artefactId) return;
     if (state.busy) {
         setStatus('Wait for fCrit to finish, then open another Artefact.', true);
         return;
@@ -182,8 +189,8 @@ function showArtefactList(artefacts) {
             tile.className = 'artefact-list--tile';
             tile.textContent = dayLabel(a.lastUsed);
             tile.title = `Last used ${new Date(a.lastUsed).toLocaleString()}`;
-            if (a.threadId === state.threadId) tile.setAttribute('aria-current', 'true');
-            tile.addEventListener('click', () => pickArtefact(a.threadId));
+            if (a.artefactId === state.artefactId) tile.setAttribute('aria-current', 'true');
+            tile.addEventListener('click', () => pickArtefact(a));
             li.appendChild(tile);
             return li;
         }),
@@ -197,10 +204,10 @@ async function refreshArtefactList() {
     // A list that won't load leaves the open Artefact usable; the next refresh tries again.
 }
 
-/** Show a Thread from the server: { threadId, photo, turns, marks, insights } (a ThreadView, lib/api.mjs). */
-function showThread({ threadId, photo, turns, marks, insights }) {
+/** Show a Thread from the server, with its Artefact and the Artefact's other Threads (a ThreadView, lib/api.mjs). */
+function showThread({ artefactId, photo, marks, otherThreads, ...thread }) {
     clearPage();
-    Object.assign(state, { threadId, photo });
+    Object.assign(state, { artefactId, photo });
     chatInput.dataset.placeholder = 'What can you see? Circle a place with the brush, then drag the circle in here.';
 
     const scale = DISPLAY_LONG_EDGE / Math.max(photo.width, photo.height);
@@ -210,20 +217,109 @@ function showThread({ threadId, photo, turns, marks, insights }) {
     photoImg.src = `data:image/jpeg;base64,${photo.b64}`;
     artefact.hidden = false;
 
-    // Centre the Artefact in the viewport, wherever the canvas has been panned to.
+    // Centre the Artefact, with the column of bubbles beside it, in the viewport, wherever the
+    // canvas has been panned to.
     const vp = viewport.getBoundingClientRect();
     const wr = world.getBoundingClientRect();
-    artefact.style.left = `${vp.left + (vp.width - photo.width * scale) / 2 - wr.left}px`;
+    artefact.style.left = `${vp.left + (vp.width - photo.width * scale - columnWidth()) / 2 - wr.left}px`;
     artefact.style.top = `${vp.top + (vp.height - photo.height * scale) / 2 - wr.top}px`;
 
     for (const m of marks) {
         state.marks.set(m.id, m);
         drawMark(m);
     }
-    for (const i of insights) state.insights.set(i.id, i);
-    for (const t of turns) renderTurn(t, t.author === 'user' ? 'turn--user' : 'turn--ai', { scroll: false });
+    for (const t of [thread, ...otherThreads].sort((a, b) => a.n - b.n)) addThread(t);
+    newThread.hidden = false;
+    openInConversation(thread.threadId);
+}
+
+// ---------- the Artefact's Threads: one open in the conversation, each a bubble on the Insight Canvas ----------
+
+/** Take in a Thread from the server (a BubbleView, lib/api.mjs). */
+function addThread({ insights, ...thread }) {
+    state.threads.set(thread.threadId, thread);
+    for (const i of insights) state.insights.set(i.id, { ...i, threadId: thread.threadId });
+}
+
+const turnClass = (turn) => (turn.author === 'user' ? 'turn--user' : 'turn--ai');
+
+const bubbles = createBubbles({
+    container: document.getElementById('bubbles'),
+    canvas: viewport,
+    titleOf: (thread) => [`Thread ${thread.n}`, thread.startedAt && dayLabel(thread.startedAt)].filter(Boolean).join(' · '),
+    turnsOf: (thread) =>
+        thread.turns.map((turn) => {
+            const li = document.createElement('li');
+            li.className = turnClass(turn);
+            fillTurn(li, turn, thread.threadId);
+            registerTurn(li, turn, thread.threadId);
+            return li;
+        }),
+    insightsOf: (thread) =>
+        [...state.insights.values()]
+            .filter((i) => i.threadId === thread.threadId)
+            .map((insight) => {
+                const li = document.createElement('li');
+                const words = insightEl(insight);
+                words.textContent = insight.phrase;
+                li.appendChild(words);
+                return li;
+            }),
+    onContinue: (threadId) => pickThread(threadId),
+    onMove: async (threadId, { x, y }) => {
+        const res = await callServer('PUT', '/api/thread', JSON.stringify({ threadId, x, y }), { 'Content-Type': 'application/json' });
+        if (!res.ok) setStatus(`Where you put the bubble was not saved. ${res.error}`, true);
+    },
+});
+
+function showBubbles() {
+    clearHover(); // what was hovered is about to be replaced
+    const { width } = artefact.getBoundingClientRect();
+    bubbles.show([...state.threads.values()], state.threadId, { width, scale: width / state.photo.width });
+}
+
+// The message box and the circles stay as they are: they belong to the Artefact, so a message begun
+// in one Thread can be sent in another.
+function openInConversation(threadId) {
+    const thread = state.threads.get(threadId);
+    state.threadId = threadId;
+    closeInsightMenu();
+    chatThread.replaceChildren();
+    for (const t of thread.turns) renderTurn(t, turnClass(t), { scroll: false });
+    showBubbles();
     chatThread.lastElementChild?.scrollIntoView({ block: 'end' });
 }
+
+function pickThread(threadId) {
+    if (state.busy) {
+        setStatus('Wait for fCrit to finish, then open another Thread.', true);
+        return;
+    }
+    openInConversation(threadId);
+    setStatus('');
+    chatInput.focus();
+}
+
+newThread.addEventListener('click', async () => {
+    if (state.busy) {
+        setStatus('Wait for fCrit to finish, then start another Thread.', true);
+        return;
+    }
+    state.busy = true;
+    const { artefactId } = state;
+    const res = await callServer('POST', '/api/thread', JSON.stringify({ artefactId }), { 'Content-Type': 'application/json' });
+    state.busy = false;
+    if (state.artefactId !== artefactId) return; // signed out meanwhile
+    if (!res.ok) {
+        setStatus(res.error, true);
+        return;
+    }
+    const { thread } = res.data;
+    const isNew = !state.threads.has(thread.threadId);
+    addThread(thread);
+    pickThread(thread.threadId);
+    if (!isNew) setStatus('This Thread is still empty: start here.');
+});
 
 // ---------- circles on the Artefact ----------
 
@@ -261,10 +357,20 @@ function linkHover(el, id) {
 // pointer, so words taken off the page can't stay lit.
 let hoveredWords = null;
 
+const TURN = '#chat-thread > li, .bubble--turns > li'; // a turn, in the conversation or in a bubble
+
 function turnCircles(words) {
-    const inline = words.closest('#chat-thread > li').querySelectorAll('[data-mark-id]');
-    const ids = new Set([...inline].map((el) => el.dataset.markId));
-    return [...ids].map(markEl).filter(Boolean);
+    const shown = words.closest(TURN);
+    let ids;
+    if (shown) {
+        ids = [...shown.querySelectorAll('[data-mark-id]')].map((el) => el.dataset.markId);
+    } else {
+        // An Insight listed in a bubble: its turn isn't on show beside it.
+        const { threadId, turn } = state.insights.get(words.dataset.insightId);
+        const { text } = state.threads.get(threadId).turns.find((t) => t.n === turn);
+        ids = markIds(text);
+    }
+    return [...new Set(ids)].map(markEl).filter(Boolean);
 }
 
 function pointFrom(words) {
@@ -281,7 +387,13 @@ function hoverWords(words) {
     turnCircles(words).forEach((g) => g.classList.add('is-in-turn'));
     pointFrom(words);
 }
-document.addEventListener('pointerover', (e) => hoverWords(e.target.closest('.insight') ?? e.target.closest('#chat-thread > li')));
+
+// Before words on the page are replaced.
+function clearHover() {
+    hoverWords(null);
+    marksSvg.querySelectorAll('.is-hot').forEach((g) => g.classList.remove('is-hot'));
+}
+document.addEventListener('pointerover', (e) => hoverWords(e.target.closest('.insight') ?? e.target.closest(TURN)));
 document.documentElement.addEventListener('pointerleave', () => hoverWords(null));
 for (const moved of ['scroll', 'resize']) {
     window.addEventListener(moved, () => hoveredWords && pointFrom(hoveredWords), true);
@@ -457,18 +569,23 @@ function readMessage() {
     return text.replace(/ /g, ' ').trim();
 }
 
+function insightEl(insight) {
+    const el = document.createElement('mark');
+    el.className = `insight insight--${insight.author}`;
+    el.dataset.insightId = insight.id;
+    return el;
+}
+
 // A turn's words, with each mark as an inline circle where its author put it, and each Insight
 // as one highlighted span. Spans count characters of the turn's text as [...text] does.
-function fillTurn(li, turn) {
-    const insights = [...state.insights.values()].filter((i) => i.turn === turn.n);
+function fillTurn(li, turn, threadId) {
+    const insights = [...state.insights.values()].filter((i) => i.threadId === threadId && i.turn === turn.n);
     const insightAt = (pos) => insights.find((i) => i.start <= pos && pos < i.end);
     const spans = new Map();
     const placeAt = (pos, node) => {
         const insight = insightAt(pos);
         if (insight && !spans.has(insight)) {
-            const span = document.createElement('mark');
-            span.className = `insight insight--${insight.author}`;
-            span.dataset.insightId = insight.id;
+            const span = insightEl(insight);
             li.appendChild(span);
             spans.set(insight, span);
         }
@@ -493,19 +610,29 @@ function fillTurn(li, turn) {
     }
 }
 
+const markIds = (text) => [...text.matchAll(/\{([^{}]+)\}/g)].map((m) => m[1]);
 const tagLength = (id) => [...`{${id}}`].length;
 
-// A saved turn on the page: its phrases can be kept.
-function registerTurn(li, turn) {
+// A saved turn on the page, in the conversation or a bubble: its phrases can be kept.
+function registerTurn(li, turn, threadId) {
+    li.dataset.threadId = threadId;
     li.dataset.turn = turn.n;
-    state.turns.set(turn.n, { turn, li });
 }
+
+// Every saved turn on the page.
+const shownTurns = () =>
+    [...document.querySelectorAll(TURN)]
+        .filter((li) => li.dataset.turn)
+        .map((li) => {
+            const { threadId } = li.dataset;
+            return { li, threadId, turn: state.threads.get(threadId).turns.find((t) => t.n === Number(li.dataset.turn)) };
+        });
 
 function renderTurn(turn, className, { scroll = true } = {}) {
     const li = document.createElement('li');
     li.className = className;
-    fillTurn(li, turn);
-    if (turn.n) registerTurn(li, turn);
+    fillTurn(li, turn, state.threadId);
+    if (turn.n) registerTurn(li, turn, state.threadId);
     chatThread.appendChild(li);
     if (scroll) li.scrollIntoView({ block: 'end', behavior: 'smooth' });
     return li;
@@ -536,9 +663,10 @@ async function send() {
     }
     const message = readMessage();
     if (!message) return;
+    const thread = state.threads.get(state.threadId);
 
     chatThread.querySelectorAll('.turn--error, .turn--unsaved').forEach((li) => li.remove());
-    const used = [...message.matchAll(/\{([^{}]+)\}/g)].map((m) => m[1]);
+    const used = markIds(message);
     const madeNow = [...new Set(used)].filter((id) => state.marks.get(id)?.turn === null);
 
     const draft = [...chatInput.childNodes];
@@ -559,6 +687,7 @@ async function send() {
     });
     state.busy = false;
     pending.remove();
+    if (state.threadId !== thread.threadId) return; // signed out meanwhile
 
     // The user's turn is saved unless the request was refused outright.
     const userTurn = res.ok ? res.data.userTurn : res.data?.userTurn;
@@ -567,7 +696,9 @@ async function send() {
             state.marks.set(m.id, m);
             setDraft(m.id, false);
         }
-        registerTurn(userLi, userTurn);
+        thread.turns.push(userTurn);
+        registerTurn(userLi, userTurn, thread.threadId);
+        showBubbles();
         refreshArtefactList(); // a saved turn makes this Artefact the most recently used
     } else {
         // Nothing of this exchange is kept: the message goes back in the box to send again.
@@ -591,7 +722,9 @@ async function send() {
         state.marks.set(m.id, m);
         drawMark(m);
     }
+    thread.turns.push(turn);
     renderTurn(turn, 'turn--ai');
+    showBubbles();
     setStatus('');
 }
 
@@ -606,7 +739,7 @@ function textLength(node) {
 
 // The part of a selection that falls in one turn, as a span of its text without the spaces at
 // either end, or null if there are no words in it.
-function spanIn({ turn, li }, selected) {
+function spanIn({ li, threadId, turn }, selected) {
     if (!selected.intersectsNode(li)) return null;
     const part = document.createRange();
     part.selectNodeContents(li);
@@ -621,51 +754,49 @@ function spanIn({ turn, li }, selected) {
     let end = start + textLength(part.cloneContents());
     while (start < end && !chars[start].trim()) start++;
     while (start < end && !chars[end - 1].trim()) end--;
-    const words = chars.slice(start, end).join('').replace(/\{[^{}]+\}/g, '').trim();
-    return words ? { turn: turn.n, start, end, author: turn.author } : null;
+    const phrase = chars.slice(start, end).join('').replace(/\{[^{}]+\}/g, ' ').replace(/\s+/g, ' ').trim();
+    return phrase ? { threadId, turn: turn.n, start, end, phrase, author: turn.author } : null;
 }
 
-function refreshTurn(n) {
-    const shown = state.turns.get(n);
-    if (!shown) return;
-    hoverWords(null); // what was hovered is about to be replaced
-    marksSvg.querySelectorAll('.is-hot').forEach((g) => g.classList.remove('is-hot'));
-    fillTurn(shown.li, shown.turn);
+// Show a turn's Insights as they now are, in the conversation and in its Thread's bubble.
+function refreshInsights({ threadId, turn: n }) {
+    for (const { li, threadId: id, turn } of shownTurns()) {
+        if (id === threadId && turn.n === n && chatThread.contains(li)) fillTurn(li, turn, threadId);
+    }
+    showBubbles();
 }
 
 function showInsight(insight) {
     state.insights.set(insight.id, insight);
-    refreshTurn(insight.turn);
+    refreshInsights(insight);
 }
 
 function hideInsight(insight) {
     state.insights.delete(insight.id);
-    refreshTurn(insight.turn);
+    refreshInsights(insight);
 }
 
 // The highlight shows at once, and is taken back if the server can't keep it.
 async function keepInsight(span) {
-    const { threadId } = state;
     const insight = { id: crypto.randomUUID(), ...span, saving: true };
     showInsight(insight);
     setStatus('');
-    const { id, turn, start, end } = insight;
+    const { id, threadId, turn, start, end } = insight;
     const res = await callServer('POST', '/api/insight', JSON.stringify({ id, threadId, turn, start, end }), {
         'Content-Type': 'application/json',
     });
     insight.saving = false;
     if (res.ok) return;
     setStatus(`The phrase was not kept. ${res.error}`, true);
-    if (state.threadId === threadId) hideInsight(insight);
+    if (state.threads.has(threadId)) hideInsight(insight);
 }
 
 async function removeInsight(insight) {
-    const { threadId } = state;
     hideInsight(insight);
     const res = await callServer('DELETE', `/api/insight?id=${encodeURIComponent(insight.id)}`);
     if (res.ok || res.status === 404) return;
     setStatus(`The Insight was not removed. ${res.error}`, true);
-    if (state.threadId === threadId) showInsight(insight);
+    if (state.threads.has(insight.threadId)) showInsight(insight);
 }
 
 function closeInsightMenu() {
@@ -677,8 +808,8 @@ function closeInsightMenu() {
     let highlighted = false; // the click that ends a highlight is not a click on an Insight
     let menuInsight = null;
 
-    chatThread.parentElement.addEventListener('mousedown', (e) => {
-        selecting = e.button === 0;
+    document.addEventListener('mousedown', (e) => {
+        selecting = e.button === 0 && !!e.target.closest('#window--chat-thread, .bubble--turns');
         highlighted = false;
     });
 
@@ -692,7 +823,7 @@ function closeInsightMenu() {
         const selected = sel.getRangeAt(0).cloneRange();
         const last = sel.getRangeAt(sel.rangeCount - 1);
         selected.setEnd(last.endContainer, last.endOffset);
-        const spans = [...state.turns.values()].map((shown) => spanIn(shown, selected)).filter(Boolean);
+        const spans = shownTurns().map((shown) => spanIn(shown, selected)).filter(Boolean);
         sel.removeAllRanges();
         if (!spans.length) return;
         if (spans.length > 1) {
@@ -700,14 +831,14 @@ function closeInsightMenu() {
             return;
         }
         const [span] = spans;
-        if ([...state.insights.values()].some((i) => i.turn === span.turn && i.start < span.end && i.end > span.start)) {
+        if ([...state.insights.values()].some((i) => i.threadId === span.threadId && i.turn === span.turn && i.start < span.end && i.end > span.start)) {
             setStatus('Some of those words are already kept.', true);
             return;
         }
         keepInsight(span);
     });
 
-    chatThread.addEventListener('click', (e) => {
+    document.addEventListener('click', (e) => {
         const insight = state.insights.get(e.target.closest('.insight')?.dataset.insightId);
         if (!insight || insight.saving || highlighted || e.target.closest('.inline-mark')) return;
         menuInsight = insight;
@@ -723,7 +854,7 @@ function closeInsightMenu() {
 
     document.addEventListener('pointerdown', (e) => {
         if (!insightMenu.contains(e.target)) closeInsightMenu();
-    });
+    }, true); // circles and bubbles stop a press from reaching the page
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') closeInsightMenu();
     });

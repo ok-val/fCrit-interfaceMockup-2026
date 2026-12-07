@@ -87,6 +87,7 @@ h6 {
     --dialogue-padding: 8px 14px;
     --canvas-width: 2000px;
     --canvas-height: 2000px;
+    --bubble-width: 230px;
 
     --chat-thread-bg-color: #F5F4F0;
     --root-bg-color: #EBE7DF;
@@ -655,6 +656,110 @@ button {
     stroke-linecap: round;
     stroke-linejoin: round;
     vector-effect: non-scaling-stroke;
+}
+
+/* Thread bubbles (bubbles.js), placed from the photo's top-left corner */
+
+#bubbles {
+    position: absolute;
+    top: 0;
+    left: 0;
+}
+
+.bubble {
+    position: absolute;
+    width: var(--bubble-width);
+    padding: 8px 10px 10px;
+    background-color: white;
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    box-shadow: 1.5px 1.5px 8px rgba(82, 82, 82, 0.2);
+    cursor: grab;
+    user-select: none;
+    touch-action: none;
+}
+
+.bubble.is-expanded {
+    width: 290px;
+}
+
+.bubble.is-open {
+    border-color: #6a655f;
+}
+
+.bubble.is-dragged {
+    cursor: grabbing;
+    box-shadow: 1.5px 1.5px 12px rgba(82, 82, 82, 0.459);
+}
+
+/* While circling, the photo can be reached through the bubbles */
+.viewport.armed .bubble,
+.viewport.armed .bubble * {
+    pointer-events: none;
+}
+
+.viewport.armed .bubble {
+    opacity: 0.3;
+}
+
+.bubble--head {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-bottom: 6px;
+    font-size: 0.85em;
+    color: #6a655f;
+}
+
+.bubble--title {
+    flex: 1;
+}
+
+.bubble--open {
+    font-weight: 600;
+}
+
+.bubble--head button:hover {
+    background-color: var(--btn-hover-color);
+}
+
+.bubble--insights,
+.bubble--turns {
+    display: flex;
+    padding: 0;
+    list-style: none;
+}
+
+.bubble--insights {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+}
+
+.bubble--insights .insight {
+    padding: 1px 6px;
+    overflow-wrap: anywhere;
+}
+
+.bubble--turns {
+    flex-direction: column;
+    gap: 6px;
+    max-height: 320px;
+    overflow-y: auto;
+    cursor: auto;
+    user-select: text;
+    touch-action: auto;
+}
+
+.bubble--turns > li {
+    flex-shrink: 0;
+    max-width: 100%;
+    padding: 5px 8px;
+    overflow-wrap: anywhere;
+}
+
+.bubble--empty {
+    color: #9b9b9b;
 }
 
 /* Upload and status, over the canvas */

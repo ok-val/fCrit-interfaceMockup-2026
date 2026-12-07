@@ -1,12 +1,12 @@
 // npm run dev:offline: the whole page with no Supabase project and no model spend. This script
 // starts a Supabase stand-in on :54399 and then the dev server with the free stand-in model,
 // pointed at it. The stand-in answers the few Auth calls supabase-js makes (otp, verify, user,
-// logout) and runs RPC and Storage against the real migrations in PGlite (lib/testing/test-db.mjs),
+// logout) and runs RPC and Storage against the real migrations in PGlite (server/testing/test-db.mjs),
 // as the signed-in tester, so row-level security applies. Nothing is kept after it stops.
 // Invited: ann@example.com and ben@example.com. The emailed code is always 123456.
 import http from "node:http";
 import { spawn } from "node:child_process";
-import { createTestDb, invite, testTransport } from "../lib/testing/test-db.mjs";
+import { createTestDb, invite, testTransport } from "../server/testing/test-db.mjs";
 
 const PORT = 54399;
 const db = await createTestDb();

@@ -4,7 +4,7 @@
 // Which claims replace fCrit's reading is decided here, by level (GLOSSARY, Anatomy).
 
 /**
- * What fCrit heard the user say in one message (the turn contract's `heard`, lib/engine.mjs).
+ * What fCrit heard the user say in one message (the turn contract's `heard`, server/engine.mjs).
  * @typedef {{ readings: Array<{ piece: string, reading: string }>,
  *   joins: Array<{ pieces: string[], one: boolean }>,
  *   names: Array<{ piece: string, name: string }> }} Heard

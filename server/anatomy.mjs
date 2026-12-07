@@ -1,5 +1,5 @@
 // The Anatomy pass: one model call per photo, at upload. Shared by the production upload
-// endpoint (lib/api.mjs) and the test script (scripts/anatomy-pass.mjs), so both use the
+// endpoint (server/api.mjs) and the test script (scripts/anatomy-pass.mjs), so both use the
 // same instructions and schema. Rules, no sample dialogue (ADR 0004).
 
 import { z } from "zod";
@@ -56,7 +56,7 @@ export const anatomyMessages = (photo) => [
 /**
  * Read a photo's Anatomy. Throws if the model stops early or the reply is not an Anatomy
  * (the error carries `usage` when there is one).
- * @param {{ messages: { stream: Function } }} client  the model client (lib/model.mjs), or a stand-in
+ * @param {{ messages: { stream: Function } }} client  the model client (server/model.mjs), or a stand-in
  * @param {{ b64: string, mediaType: string, width: number, height: number }} photo  a normalised photo
  * @param {{ model?: string, effort?: "low" | "medium" | "high" }} [options]
  * @returns {Promise<{ anatomy: z.infer<typeof AnatomySchema>, usage: object, model: string }>}  the Anatomy as the model gave it

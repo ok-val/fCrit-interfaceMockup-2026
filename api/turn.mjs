@@ -1,4 +1,4 @@
-// One fCrit turn for the user's message (lib/api.mjs).
-import { handleTurn } from "../lib/http.mjs";
+// One fCrit turn for the user's message (server/api.mjs).
+import { handleTurn } from "../server/http.mjs";
 
 export const POST = handleTurn;

@@ -1,4 +1,4 @@
-// The designer's Artefacts, most recently used first (lib/api.mjs).
-import { handleList } from "../lib/http.mjs";
+// The designer's Artefacts, most recently used first (server/api.mjs).
+import { handleList } from "../server/http.mjs";
 
 export const GET = handleList;

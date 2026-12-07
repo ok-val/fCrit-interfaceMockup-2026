@@ -1,6 +1,6 @@
 // Engine scenarios: test script, not production.
 // Plays the nine scenarios of docs/test-plan.md on a few very different photos, one fCrit turn
-// each, runs the automatic checks (lib/turn-checks.mjs) and rebuilds a review page where the
+// each, runs the automatic checks (scripts/lib/turn-checks.mjs) and rebuilds a review page where the
 // owner marks each turn pass or fail, with the same scenario on every photo side by side.
 //
 //   npm run scenarios -- --render                 draw each scenario's Snapshot, to check the circles (free)
@@ -11,7 +11,7 @@
 //   npm run scenarios -- --review                 rebuild review.html only
 //
 // Options: --model <id>  --effort low|medium|high  --force (re-run done turns)
-//          --rates <in>,<out>  dollars per million tokens, for a model not in PRICES (lib/model.mjs)
+//          --rates <in>,<out>  dollars per million tokens, for a model not in PRICES (scripts/lib/prices.mjs)
 //
 // Scenarios and their circles: test-images/engine-scenarios/scenarios.json (local).
 // Each photo needs a stored Anatomy from the Anatomy pass (test-images/anatomy-out/<id>.json).
@@ -20,11 +20,12 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { normalisePhoto } from "../lib/photo.mjs";
-import { buildTurnRequest, runTurn } from "../lib/engine.mjs";
-import { settle } from "../lib/disagreements.mjs";
-import { checkTurn } from "../lib/turn-checks.mjs";
-import { DEFAULT_MODEL, priceFor, dollars, createModelClient } from "../lib/model.mjs";
+import { normalisePhoto } from "../server/photo.mjs";
+import { buildTurnRequest, runTurn } from "../server/engine.mjs";
+import { settle } from "../server/disagreements.mjs";
+import { checkTurn } from "./lib/turn-checks.mjs";
+import { DEFAULT_MODEL, createModelClient } from "../server/model.mjs";
+import { priceFor, dollars } from "./lib/prices.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const IMAGES = path.join(ROOT, "test-images");

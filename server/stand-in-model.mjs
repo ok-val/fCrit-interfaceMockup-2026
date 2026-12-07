@@ -2,8 +2,8 @@
 // It answers the Anatomy pass with one piece, and a turn with a fixed reply that points at the
 // user's newest mark and adds one new mark in the middle of the photo. A message containing
 // "bad tag" or "bad json" gets a reply that breaks the turn contract, to see the error.
-// It reads the photo size from the request text, so it follows the wording in lib/engine.mjs and
-// lib/anatomy.mjs; if that wording changes, the stand-in throws and the page shows a server error.
+// It reads the photo size from the request text, so it follows the wording in server/engine.mjs and
+// server/anatomy.mjs; if that wording changes, the stand-in throws and the page shows a server error.
 
 import { ANATOMY_INSTRUCTIONS } from "./anatomy.mjs";
 

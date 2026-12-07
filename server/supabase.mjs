@@ -1,4 +1,4 @@
-// The store's transport (lib/store.mjs) behind Supabase's API, acting as the designer whose
+// The store's transport (server/store.mjs) behind Supabase's API, acting as the designer whose
 // session token the page sent. It uses the project's public (anon or publishable) key, never a
 // service key, so row-level security applies to everything it reads and writes.
 

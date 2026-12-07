@@ -16,14 +16,15 @@
 //   npm run recall -- --report      rebuild the summary from the saved results
 //
 // Options: --model <id>  --effort low|medium|high  --concurrency <n> (default 4)
-//          --rates <in>,<out>  dollars per million tokens, for a model not in PRICES (lib/model.mjs)
+//          --rates <in>,<out>  dollars per million tokens, for a model not in PRICES (scripts/lib/prices.mjs)
 
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
-import { parseVocabulary, threeOrders, baselineFor, isHit, summarise, POSITIONS, MARGIN } from "../lib/recall.mjs";
-import { DEFAULT_MODEL, priceFor, dollars, createModelClient } from "../lib/model.mjs";
+import { parseVocabulary, threeOrders, baselineFor, isHit, summarise, POSITIONS, MARGIN } from "./lib/recall.mjs";
+import { DEFAULT_MODEL, createModelClient } from "../server/model.mjs";
+import { priceFor, dollars } from "./lib/prices.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const KB_FILE = path.join(ROOT, "knowledge", "formal-vocabulary.md");

@@ -2,7 +2,7 @@
 // In: the photo, its stored Anatomy, the marks on the canvas, the Thread so far and the
 // user's message. Out: one turn in the contract
 //   { text: "...{M3}...{N1}...", new_marks: [{ id: "N1", box: [x1, y1, x2, y2] }], heard }
-// heard is what the message said about the Anatomy, for saving (lib/disagreements.mjs).
+// heard is what the message said about the Anatomy, for saving (server/disagreements.mjs).
 // Stored text refers to marks by id in braces ({<markId>}); the model sees Canvas Snapshot
 // tags ({M1}, {M2}…) instead, and the turn it returns is translated back to mark ids.
 // The instructions state rules with no sample dialogue (ADR 0004); the whole knowledge base
@@ -83,7 +83,7 @@ const ReplySchema = TurnSchema.extend({ heard: TurnSchema.shape.heard.default({ 
 /** A mark in a text: {<markId>} in stored text, {M#} or {N#} in the model's. */
 export const TAG = /\{([^{}]+)\}/g;
 
-// What the user has said about a piece (workingAnatomy in lib/disagreements.mjs).
+// What the user has said about a piece (workingAnatomy in server/disagreements.mjs).
 const userText = (user) =>
   !user
     ? ""
@@ -205,7 +205,7 @@ export const boxToCircle = ([x1, y1, x2, y2]) => ({
 /**
  * One fCrit turn. Throws if the model stops early or its reply breaks the contract
  * (the error carries `raw` and `errors`).
- * @param {{ messages: { stream: Function } }} client  the model client (lib/model.mjs), or a stand-in
+ * @param {{ messages: { stream: Function } }} client  the model client (server/model.mjs), or a stand-in
  * @param {Parameters<typeof buildTurnRequest>[0]} input
  * @param {{ model?: string, effort?: "low" | "medium" | "high" }} [options]
  * @returns {Promise<{ turn: object, tagged: object, snapshot: object, usage: object, model: string }>}

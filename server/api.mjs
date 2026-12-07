@@ -1,6 +1,6 @@
 // The endpoints behind the page, as plain functions of (model client, store, request) so they
 // can be tested with a stand-in model and a test database. api/*.mjs (Vercel) and the dev
-// server (vite.config.mjs) wrap them. The store (lib/store.mjs) runs as the signed-in designer:
+// server (vite.config.mjs) wrap them. The store (server/store.mjs) runs as the signed-in designer:
 // an unsigned request is refused, and row-level security keeps each designer to their own work.
 // The page gets a Thread as a ThreadView: never the Anatomy, which stays on the server.
 

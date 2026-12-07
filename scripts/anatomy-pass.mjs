@@ -10,16 +10,17 @@
 //   npm run anatomy -- --review                  rebuild review.html only
 //
 // Options: --model <id>  --effort low|medium|high  --force (re-run done photos)
-//          --rates <in>,<out>  dollars per million tokens, for a model not in PRICES (lib/model.mjs)
+//          --rates <in>,<out>  dollars per million tokens, for a model not in PRICES (scripts/lib/prices.mjs)
 //
 // The photos' info.json (names, designers, years) is never sent to the model:
 // fCrit names forms, not products or designers.
 
 import fs from "node:fs";
 import path from "node:path";
-import { normalisePhoto } from "../lib/photo.mjs";
-import { DEFAULT_MODEL, priceFor, dollars, createModelClient } from "../lib/model.mjs";
-import { ANATOMY_INSTRUCTIONS, anatomyMessages, readAnatomy } from "../lib/anatomy.mjs";
+import { normalisePhoto } from "../server/photo.mjs";
+import { DEFAULT_MODEL, createModelClient } from "../server/model.mjs";
+import { priceFor, dollars } from "./lib/prices.mjs";
+import { ANATOMY_INSTRUCTIONS, anatomyMessages, readAnatomy } from "../server/anatomy.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const IMAGES = path.join(ROOT, "test-images");

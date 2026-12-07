@@ -8,8 +8,8 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { normalisePhoto } from "../lib/photo.mjs";
-import { renderSnapshot } from "../lib/snapshot.mjs";
+import { normalisePhoto } from "../server/photo.mjs";
+import { renderSnapshot } from "../server/snapshot.mjs";
 
 const [photoFile, marksFile, outArg] = process.argv.slice(2);
 if (!photoFile || !marksFile) {

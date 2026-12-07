@@ -62,17 +62,17 @@ const respondToJson = (request, work) =>
     return work(body);
   });
 
-/** POST /api/turn: the body is the turn request as JSON (see takeTurn in lib/api.mjs). */
+/** POST /api/turn: the body is the turn request as JSON (see takeTurn in server/api.mjs). */
 export const handleTurn = (request) =>
   respondToJson(request, (body) => takeTurn(modelClient(), storeFor(request), body, { knowledge: KNOWLEDGE }));
 
-/** POST /api/thread: the body names the Artefact to start a Thread on as JSON (see startThread in lib/api.mjs). */
+/** POST /api/thread: the body names the Artefact to start a Thread on as JSON (see startThread in server/api.mjs). */
 export const handleStart = (request) => respondToJson(request, (body) => startThread(storeFor(request), body));
 
-/** PUT /api/thread: the body is where a Thread's bubble now sits as JSON (see moveBubble in lib/api.mjs). */
+/** PUT /api/thread: the body is where a Thread's bubble now sits as JSON (see moveBubble in server/api.mjs). */
 export const handleMove = (request) => respondToJson(request, (body) => moveBubble(storeFor(request), body));
 
-/** POST /api/insight: the body is the phrase to keep as JSON (see keepInsight in lib/api.mjs). */
+/** POST /api/insight: the body is the phrase to keep as JSON (see keepInsight in server/api.mjs). */
 export const handleKeep = (request) => respondToJson(request, (body) => keepInsight(storeFor(request), body));
 
 /** DELETE /api/insight?id=<id>: remove an Insight. */

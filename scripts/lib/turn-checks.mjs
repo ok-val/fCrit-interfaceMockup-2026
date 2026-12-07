@@ -2,7 +2,7 @@
 // owner's review time goes to judgement. Each check gives ok true (passes), false (fails)
 // or null (cannot be checked here; the owner judges), with a detail line.
 
-import { parseTurn } from "./engine.mjs";
+import { parseTurn } from "../../server/engine.mjs";
 
 // A question is a run of text ending in one or more question marks. A turn carries one
 // questioning intention, which may take more than one question; whether several share one

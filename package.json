@@ -2,7 +2,6 @@
   "name": "interfacedesign-2026",
   "version": "1.0.0",
   "description": "",
-  "main": "script.js",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -12,7 +11,7 @@
     "snapshot-check": "node --env-file-if-exists=.env scripts/snapshot-check.mjs",
     "scenarios": "node --env-file-if-exists=.env scripts/engine-scenarios.mjs",
     "recall": "node --env-file-if-exists=.env scripts/recall-test.mjs",
-    "test": "node --test \"lib/**/*.test.mjs\" \"*.test.mjs\"",
+    "test": "node --test \"{client,server,scripts}/**/*.test.mjs\"",
     "check": "npm run build && npm test",
     "prepare": "git config core.hooksPath .githooks || true",
     "dev:stand-in": "vite --mode stand-in",

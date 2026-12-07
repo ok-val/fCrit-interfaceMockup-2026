@@ -1,5 +1,5 @@
 // A Supabase stand-in for tests: the real migrations in PGlite (Postgres in WebAssembly), with
-// invited testers, and the store transport (lib/store.mjs) acting as one of them. Every call
+// invited testers, and the store transport (server/store.mjs) acting as one of them. Every call
 // runs as the authenticated role with that tester's id in the JWT claims, so row-level security
 // applies as it does behind Supabase's API. A null token is an anonymous visitor.
 
@@ -37,7 +37,7 @@ export async function asTester(db, userId, fn) {
   });
 }
 
-/** The store transport (see lib/store.mjs) over the test database, signed in with token. */
+/** The store transport (see server/store.mjs) over the test database, signed in with token. */
 export function testTransport(db, token) {
   return {
     async userId() {

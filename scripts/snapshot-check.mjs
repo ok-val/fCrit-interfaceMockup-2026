@@ -10,7 +10,7 @@
 //   npm run snapshot-check -- chair-0004    run named photos (paid)
 //
 // Options: --model <id>  --effort low|medium|high
-//          --rates <in>,<out>  dollars per million tokens, for a model not in PRICES (lib/model.mjs)
+//          --rates <in>,<out>  dollars per million tokens, for a model not in PRICES (scripts/lib/prices.mjs)
 //
 // The model must pick each answer from the piece names, so a miss is a misreading, not a wording slip.
 //
@@ -21,9 +21,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
-import { normalisePhoto } from "../lib/photo.mjs";
-import { renderSnapshot } from "../lib/snapshot.mjs";
-import { DEFAULT_MODEL, priceFor, dollars, createModelClient, imageBlock } from "../lib/model.mjs";
+import { normalisePhoto } from "../server/photo.mjs";
+import { renderSnapshot } from "../server/snapshot.mjs";
+import { DEFAULT_MODEL, createModelClient, imageBlock } from "../server/model.mjs";
+import { priceFor, dollars } from "./lib/prices.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const IMAGES = path.join(ROOT, "test-images");

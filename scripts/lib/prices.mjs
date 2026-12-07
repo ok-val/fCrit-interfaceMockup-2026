@@ -1,9 +1,4 @@
-// The model client and prices, shared by every script that calls the model,
-// so each one reports real costs.
-
-import Anthropic from "@anthropic-ai/sdk";
-
-export const DEFAULT_MODEL = "claude-opus-5-5";
+// Model prices, shared by every script that calls the model, so each one reports real costs.
 
 // Dollars per million tokens, from the owner's pricing page check (2026-11-30).
 // Output includes thinking tokens.
@@ -38,20 +33,3 @@ export function dollars(usage, price) {
     1e6
   );
 }
-
-/**
- * The model client. Throws if ANTHROPIC_API_KEY is not set.
- * @param {string} [hint]  how to load the key, added to the error
- */
-export function createModelClient(hint = "") {
-  if (!process.env.ANTHROPIC_API_KEY) {
-    throw new Error(`ANTHROPIC_API_KEY is not set.${hint ? ` ${hint}` : ""}`);
-  }
-  return new Anthropic();
-}
-
-/** A content block that sends a normalised photo to the model. */
-export const imageBlock = (photo) => ({
-  type: "image",
-  source: { type: "base64", media_type: photo.mediaType, data: photo.b64 },
-});

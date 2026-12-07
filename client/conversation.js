@@ -1,6 +1,6 @@
 // The conversation: upload a photo, expand a Thread, circle places on the Artefact, drag circles
 // into the message, send it, and show fCrit's turn with its circles inline and on the Artefact.
-// Everything sent is saved on the server as it happens (lib/api.mjs): on sign-in the page opens the
+// Everything sent is saved on the server as it happens (server/api.mjs): on sign-in the page opens the
 // most recently used Artefact, and each message sends only its text and the circles first drawn for
 // it. The Artefact list across the top of the Insight Canvas holds every Artefact, most recently
 // used first, and opens any of them. Highlighting a phrase in a turn keeps it as an Insight, and
@@ -218,7 +218,7 @@ async function refreshArtefactList() {
 }
 
 /**
- * Show an Artefact from the server, by one of its Threads (a ThreadView, lib/api.mjs). Every Thread
+ * Show an Artefact from the server, by one of its Threads (a ThreadView, server/api.mjs). Every Thread
  * is collapsed; only an Artefact with nothing said yet starts with its Thread expanded. The
  * Timeline starts folded, on the last two sittings through today: neither the window nor whether
  * the strip was open is remembered from the last visit.
@@ -257,7 +257,7 @@ function showThread({ artefactId, photo, marks, otherThreads, ...thread }) {
 
 // ---------- the Artefact's Threads: each a bubble on the Insight Canvas, one expanded at a time ----------
 
-/** Take in a Thread from the server (a BubbleView, lib/api.mjs). */
+/** Take in a Thread from the server (a BubbleView, server/api.mjs). */
 function addThread({ insights, ...thread }) {
     state.threads.set(thread.threadId, thread);
     for (const i of insights) state.insights.set(i.id, { ...i, threadId: thread.threadId });
@@ -542,7 +542,7 @@ let armed = false;
 function arm(on) {
     armed = on && !!state.expandedId;
     brush.setAttribute('aria-pressed', String(armed));
-    viewport.classList.toggle('armed', armed); // stops panning (script.js)
+    viewport.classList.toggle('armed', armed); // stops panning (pan-and-grid.js)
     document.body.classList.toggle('freehand-drawing', armed);
 }
 

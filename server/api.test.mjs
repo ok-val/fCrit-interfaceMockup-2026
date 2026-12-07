@@ -1,5 +1,5 @@
 // The endpoints (upload, open, turn) with the model faked and saving in a test database
-// (lib/testing/test-db.mjs): what the page sends, what it gets back, and what is saved.
+// (server/testing/test-db.mjs): what the page sends, what it gets back, and what is saved.
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";

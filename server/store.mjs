@@ -7,7 +7,7 @@
 //   rpc(name, args)        call a function from the migrations; throws on a database error
 //   putPhoto(path, bytes)  add a JPEG to the photos bucket
 //   getPhoto(path)         read it back as a Buffer
-// lib/supabase.mjs is the transport behind Supabase's API; lib/testing/test-db.mjs runs the same
+// server/supabase.mjs is the transport behind Supabase's API; server/testing/test-db.mjs runs the same
 // migrations in PGlite for tests.
 
 import { randomUUID } from "node:crypto";

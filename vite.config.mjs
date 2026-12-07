@@ -1,5 +1,5 @@
 // The dev server also answers /api/artefact (POST, GET), /api/artefacts, /api/turn, /api/thread (POST, PUT) and /api/insight (POST, DELETE) with the same handlers Vercel runs
-// (lib/http.mjs), so `npm run dev` is the whole app locally. Keys come from .env, and sign-in
+// (server/http.mjs), so `npm run dev` is the whole app locally. Keys come from .env, and sign-in
 // goes to the Supabase project named there.
 //   npm run dev              uses the real model (paid)
 //   npm run dev:stand-in     uses a free stand-in model
@@ -17,7 +17,7 @@ function apiRoutes() {
         if (!route) return next();
         const chunks = [];
         for await (const c of req) chunks.push(c);
-        const http = await server.ssrLoadModule("/lib/http.mjs");
+        const http = await server.ssrLoadModule("/server/http.mjs");
         const response = await http[route](new Request(`http://localhost${req.url}`, { method: req.method, headers: req.headers, body: req.method === "GET" ? undefined : Buffer.concat(chunks) }));
         res.statusCode = response.status;
         response.headers.forEach((v, k) => res.setHeader(k, v));

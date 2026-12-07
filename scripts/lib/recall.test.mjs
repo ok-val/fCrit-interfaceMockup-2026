@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { parseVocabulary, threeOrders, baselineFor, isHit, summarise } from "./recall.mjs";
 
-const KB = fs.readFileSync(path.join(import.meta.dirname, "..", "knowledge", "formal-vocabulary.md"), "utf8");
+const KB = fs.readFileSync(path.join(import.meta.dirname, "..", "..", "knowledge", "formal-vocabulary.md"), "utf8");
 
 test("the knowledge base splits into its 90 entries, in file order, each with its whole text", () => {
   const { entries } = parseVocabulary(KB);

@@ -66,7 +66,7 @@ const badgeSvg = (tag, b, s) =>
   `font-weight="bold" font-size="${s.font}" fill="#ffffff">${tag}</text>`;
 
 /**
- * @param {{ data: Buffer, width: number, height: number }} photo  a normalised photo (lib/photo.mjs)
+ * @param {{ data: Buffer, width: number, height: number }} photo  a normalised photo (server/photo.mjs)
  * @param {Array<{ id: string, cx: number, cy: number, r: number, author: "user" | "fcrit", thread: string, turn: number, insights: string[] }>} marks
  *   circles in pixels of the normalised photo
  * @returns {Promise<{ image: { data: Buffer, b64: string, mediaType: "image/jpeg", width: number, height: number },

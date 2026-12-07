@@ -5,12 +5,15 @@
 // The Artefact list across the top of the Insight Canvas holds every Artefact, most recently used
 // first, and opens any of them. Highlighting a phrase in a turn keeps it as an Insight, and hovering
 // an Insight or a turn draws Pointers to its circles. An Artefact can have several Threads: one is
-// open in the conversation, and each is a bubble on the Insight Canvas (bubbles.js). Texts carry
-// marks as {<markId>}.
+// open in the conversation, and each is a bubble on the Insight Canvas (bubbles.js). The Timeline
+// (timeline.js) can narrow the Insight Canvas to a window of time; it changes only what is shown
+// here, never the Canvas Snapshot. Texts carry marks as {<markId>}.
 
 import { accessToken, watchSession } from './auth.js';
 import { columnWidth, createBubbles } from './bubbles.js';
 import { clearPointers, drawPointers } from './pointers.js';
+import { createTimeline } from './timeline.js';
+import { activityByDay, madeOrReturnedTo, markIds, settle } from './timeline-window.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const DISPLAY_LONG_EDGE = 640; // px on the Insight Canvas, at no zoom
@@ -40,7 +43,8 @@ const state = {
     threads: new Map(), // threadId -> { threadId, n, startedAt, bubble, turns }: every Thread on the Artefact, oldest first
     photo: null, // { b64, width, height }
     marks: new Map(), // id -> { id, cx, cy, r, author, turn }; turn is null until a saved message uses it
-    insights: new Map(), // id -> { id, threadId, turn, start, end, phrase, author }: a span of the turn's text
+    insights: new Map(), // id -> { id, threadId, turn, start, end, phrase, author, keptAt }: a span of the turn's text
+    timeWindow: null, // the Timeline's { start, end } days, or null to show everything
     busy: false,
 };
 
@@ -112,8 +116,9 @@ uploadInput.addEventListener('change', async () => {
 
 function clearPage() {
     arm(false);
-    Object.assign(state, { artefactId: null, threadId: null, threads: new Map(), photo: null, marks: new Map(), insights: new Map() });
+    Object.assign(state, { artefactId: null, threadId: null, threads: new Map(), photo: null, marks: new Map(), insights: new Map(), timeWindow: null });
     bubbles.clear();
+    showTimeline();
     newThread.hidden = true;
     hoverWords(null);
     closeInsightMenu();
@@ -217,6 +222,9 @@ function showThread({ artefactId, photo, marks, otherThreads, ...thread }) {
     photoImg.src = `data:image/jpeg;base64,${photo.b64}`;
     artefact.hidden = false;
 
+    for (const t of [thread, ...otherThreads].sort((a, b) => a.n - b.n)) addThread(t);
+    showTimeline(); // before centring: it takes some of the viewport's height
+
     // Centre the Artefact, with the column of bubbles beside it, in the viewport, wherever the
     // canvas has been panned to.
     const vp = viewport.getBoundingClientRect();
@@ -228,7 +236,6 @@ function showThread({ artefactId, photo, marks, otherThreads, ...thread }) {
         state.marks.set(m.id, m);
         drawMark(m);
     }
-    for (const t of [thread, ...otherThreads].sort((a, b) => a.n - b.n)) addThread(t);
     newThread.hidden = false;
     openInConversation(thread.threadId);
 }
@@ -242,6 +249,30 @@ function addThread({ insights, ...thread }) {
 }
 
 const turnClass = (turn) => (turn.author === 'user' ? 'turn--user' : 'turn--ai');
+
+// What the Timeline's window leaves on the Insight Canvas (madeOrReturnedTo, timeline-window.js),
+// or null when everything is shown.
+let shown = null;
+
+const timeline = createTimeline({
+    container: document.getElementById('timeline'),
+    labelOf: (day) => dayLabel(`${day}T00:00`),
+    onWindow: setWindow,
+});
+
+function setWindow(timeWindow) {
+    state.timeWindow = timeWindow;
+    showInsightCanvas();
+}
+
+// Adding anything (a turn, an Insight, a Thread) leaves the Timeline.
+const showEverything = () => setWindow(null);
+
+function showTimeline() {
+    const activity = activityByDay([...state.threads.values()], [...state.insights.values()]);
+    state.timeWindow = settle(state.timeWindow, [...activity.keys()]);
+    timeline.show(activity, state.timeWindow);
+}
 
 const bubbles = createBubbles({
     container: document.getElementById('bubbles'),
@@ -257,7 +288,7 @@ const bubbles = createBubbles({
         }),
     insightsOf: (thread) =>
         [...state.insights.values()]
-            .filter((i) => i.threadId === thread.threadId)
+            .filter((i) => i.threadId === thread.threadId && (shown?.insights.has(i.id) ?? true))
             .map((insight) => {
                 const li = document.createElement('li');
                 const words = insightEl(insight);
@@ -265,6 +296,8 @@ const bubbles = createBubbles({
                 li.appendChild(words);
                 return li;
             }),
+    noInsights: () => (shown ? 'No Insights kept in this time.' : 'No Insights yet.'),
+    isShown: (thread) => shown?.threads.has(thread.threadId) ?? true,
     onContinue: (threadId) => pickThread(threadId),
     onMove: async (threadId, { x, y }) => {
         const res = await callServer('PUT', '/api/thread', JSON.stringify({ threadId, x, y }), { 'Content-Type': 'application/json' });
@@ -272,8 +305,15 @@ const bubbles = createBubbles({
     },
 });
 
-function showBubbles() {
+// Show the Insight Canvas as it now is, in the Timeline's window. A circle not yet sent is always
+// shown.
+function showInsightCanvas() {
     clearHover(); // what was hovered is about to be replaced
+    showTimeline();
+    shown = state.timeWindow && madeOrReturnedTo(state.timeWindow, [...state.threads.values()], [...state.insights.values()]);
+    for (const [id, mark] of state.marks) {
+        markEl(id)?.classList.toggle('is-out', !!shown && mark.turn !== null && !shown.marks.has(id));
+    }
     const { width } = artefact.getBoundingClientRect();
     bubbles.show([...state.threads.values()], state.threadId, { width, scale: width / state.photo.width });
 }
@@ -286,7 +326,7 @@ function openInConversation(threadId) {
     closeInsightMenu();
     chatThread.replaceChildren();
     for (const t of thread.turns) renderTurn(t, turnClass(t), { scroll: false });
-    showBubbles();
+    showInsightCanvas();
     chatThread.lastElementChild?.scrollIntoView({ block: 'end' });
 }
 
@@ -318,6 +358,7 @@ newThread.addEventListener('click', async () => {
     const isNew = !state.threads.has(thread.threadId);
     addThread(thread);
     pickThread(thread.threadId);
+    showEverything();
     if (!isNew) setStatus('This Thread is still empty: start here.');
 });
 
@@ -610,7 +651,6 @@ function fillTurn(li, turn, threadId) {
     }
 }
 
-const markIds = (text) => [...text.matchAll(/\{([^{}]+)\}/g)].map((m) => m[1]);
 const tagLength = (id) => [...`{${id}}`].length;
 
 // A saved turn on the page, in the conversation or a bubble: its phrases can be kept.
@@ -664,6 +704,7 @@ async function send() {
     const message = readMessage();
     if (!message) return;
     const thread = state.threads.get(state.threadId);
+    const sentAt = new Date().toISOString();
 
     chatThread.querySelectorAll('.turn--error, .turn--unsaved').forEach((li) => li.remove());
     const used = markIds(message);
@@ -677,6 +718,7 @@ async function send() {
     pending.textContent = 'fCrit is looking…';
     chatThread.appendChild(pending);
     state.busy = true;
+    showEverything();
 
     const marks = madeNow.map((id) => {
         const { cx, cy, r } = state.marks.get(id);
@@ -696,9 +738,9 @@ async function send() {
             state.marks.set(m.id, m);
             setDraft(m.id, false);
         }
-        thread.turns.push(userTurn);
+        thread.turns.push({ ...userTurn, saidAt: sentAt });
         registerTurn(userLi, userTurn, thread.threadId);
-        showBubbles();
+        showEverything();
         refreshArtefactList(); // a saved turn makes this Artefact the most recently used
     } else {
         // Nothing of this exchange is kept: the message goes back in the box to send again.
@@ -722,9 +764,9 @@ async function send() {
         state.marks.set(m.id, m);
         drawMark(m);
     }
-    thread.turns.push(turn);
+    thread.turns.push({ ...turn, saidAt: new Date().toISOString() });
     renderTurn(turn, 'turn--ai');
-    showBubbles();
+    showEverything();
     setStatus('');
 }
 
@@ -763,7 +805,7 @@ function refreshInsights({ threadId, turn: n }) {
     for (const { li, threadId: id, turn } of shownTurns()) {
         if (id === threadId && turn.n === n && chatThread.contains(li)) fillTurn(li, turn, threadId);
     }
-    showBubbles();
+    showInsightCanvas();
 }
 
 function showInsight(insight) {
@@ -778,8 +820,9 @@ function hideInsight(insight) {
 
 // The highlight shows at once, and is taken back if the server can't keep it.
 async function keepInsight(span) {
-    const insight = { id: crypto.randomUUID(), ...span, saving: true };
+    const insight = { id: crypto.randomUUID(), ...span, keptAt: new Date().toISOString(), saving: true };
     showInsight(insight);
+    showEverything();
     setStatus('');
     const { id, threadId, turn, start, end } = insight;
     const res = await callServer('POST', '/api/insight', JSON.stringify({ id, threadId, turn, start, end }), {

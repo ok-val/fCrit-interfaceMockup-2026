@@ -28,13 +28,15 @@ function makeButton(text, onClick) {
  * @param {HTMLElement} page.container  holds the bubbles: its top-left corner is the photo's
  * @param {HTMLElement} page.canvas  the part of the page a bubble can be dragged over
  * @param {(thread: object) => HTMLLIElement[]} page.turnsOf  a Thread's turns, rendered
- * @param {(thread: object) => HTMLElement[]} page.insightsOf  a Thread's Insights, rendered
+ * @param {(thread: object) => HTMLElement[]} page.insightsOf  the Insights a collapsed Thread lists, rendered
+ * @param {() => string} page.noInsights  what a collapsed Thread says when it lists none
+ * @param {(thread: object) => boolean} page.isShown  a hidden Thread's bubble keeps its place
  * @param {(thread: object) => string} page.titleOf
  * @param {(threadId: string) => void} page.onContinue
  * @param {(threadId: string, place: { x: number, y: number }) => void} page.onMove  a bubble was
  *   dragged; its Thread's `bubble` is already there
  */
-export function createBubbles({ container, canvas, turnsOf, insightsOf, titleOf, onContinue, onMove }) {
+export function createBubbles({ container, canvas, turnsOf, insightsOf, noInsights, isShown, titleOf, onContinue, onMove }) {
     const bubbles = new Map(); // threadId -> its element
     const expanded = new Set(); // threadIds
     let threads = [];
@@ -63,6 +65,7 @@ export function createBubbles({ container, canvas, turnsOf, insightsOf, titleOf,
         const scrolled = el.querySelector('.bubble--turns')?.scrollTop;
         el.classList.toggle('is-open', isOpen);
         el.classList.toggle('is-expanded', isExpanded);
+        el.classList.toggle('is-out', !isShown(thread));
         el.setAttribute('aria-label', titleOf(thread));
 
         const head = make('div', 'bubble--head');
@@ -85,7 +88,7 @@ export function createBubbles({ container, canvas, turnsOf, insightsOf, titleOf,
             body = make(isExpanded ? 'ol' : 'ul', isExpanded ? 'bubble--turns' : 'bubble--insights');
             body.append(...items);
         } else {
-            body = make('p', 'bubble--empty', isExpanded ? 'Nothing said yet.' : 'No Insights yet.');
+            body = make('p', 'bubble--empty', isExpanded ? 'Nothing said yet.' : noInsights());
         }
         el.replaceChildren(head, body);
         if (isExpanded && scrolled) body.scrollTop = scrolled;

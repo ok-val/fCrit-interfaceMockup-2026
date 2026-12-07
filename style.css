@@ -528,6 +528,10 @@ button {
 /* Insight window config */
 
 #insight--conversation {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
     border: 1px solid var(--border-color);
     border-radius: var(--border-radius);
     background-color: white;
@@ -537,7 +541,8 @@ button {
 /* viewport panning config */
 .viewport {
     position: relative;
-    height: 100%;
+    flex: 1;
+    min-height: 0;
     margin: 0;
     overflow: hidden;
     cursor: grab;
@@ -648,6 +653,11 @@ button {
     stroke-opacity: 1;
 }
 
+/* Outside the Timeline's window: shown only while words about it are hovered */
+.mark.is-out:not(.is-in-turn, .is-hot) {
+    display: none;
+}
+
 .mark--trail {
     fill: none;
     stroke: var(--mark-user);
@@ -685,6 +695,11 @@ button {
 
 .bubble.is-open {
     border-color: #6a655f;
+}
+
+/* Outside the Timeline's window */
+.bubble.is-out {
+    visibility: hidden;
 }
 
 .bubble.is-dragged {
@@ -760,6 +775,122 @@ button {
 
 .bubble--empty {
     color: #9b9b9b;
+}
+
+/* The Timeline (timeline.js): a calendar strip along the bottom of the Insight Canvas */
+
+#timeline {
+    --ink: #6a655f;
+    padding: 6px 24px 10px;
+    border-top: 1px solid var(--border-color);
+    border-radius: 0 0 var(--border-radius) var(--border-radius);
+    background-color: var(--chat-thread-bg-color);
+    color: var(--ink);
+    user-select: none;
+}
+
+#timeline[hidden],
+.timeline--everything[hidden] {
+    display: none;
+}
+
+.timeline--head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    height: 28px;
+    font-size: 0.9em;
+}
+
+.timeline--everything {
+    padding: 1px 8px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius);
+    background-color: white;
+    color: inherit;
+    cursor: pointer;
+}
+
+.timeline--everything:hover {
+    background-color: var(--btn-hover-color);
+}
+
+.timeline--strip {
+    position: relative;
+    height: 68px;
+    background-color: white;
+    cursor: crosshair;
+    touch-action: none;
+}
+
+.timeline--month,
+.timeline--gap,
+.timeline--bar,
+.timeline--band,
+.timeline--edge {
+    position: absolute;
+}
+
+.timeline--month,
+.timeline--gap {
+    top: 0;
+    bottom: 0;
+    overflow: hidden;
+    border-right: 1px solid #eeeeee;
+}
+
+.timeline--month span {
+    position: absolute;
+    left: 6px;
+    bottom: 1px;
+    font-size: 0.85em;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.timeline--gap {
+    background: repeating-linear-gradient(135deg, #e6e2da 0 1px, transparent 1px 5px);
+    cursor: default;
+}
+
+/* --done: how much was done that day, against the busiest day */
+.timeline--bar {
+    bottom: 20px;
+    width: 6px;
+    height: calc(4px + 38px * var(--done));
+    transform: translateX(-50%);
+    border-radius: 2px 2px 0 0;
+    background-color: #c9c5bf;
+}
+
+.timeline--bar.is-in {
+    background-color: var(--ink);
+}
+
+.timeline--band {
+    top: 0;
+    bottom: 0;
+    background-color: rgba(106, 101, 95, 0.12);
+    pointer-events: none;
+}
+
+/* Each edge is held from just outside the window, so a one-day window has room for both */
+.timeline--edge {
+    top: 0;
+    bottom: 0;
+    width: 10px;
+    cursor: ew-resize;
+    pointer-events: auto;
+}
+
+.timeline--edge-start {
+    right: 100%;
+    border-right: 2px solid var(--ink);
+}
+
+.timeline--edge-end {
+    left: 100%;
+    border-left: 2px solid var(--ink);
 }
 
 /* Upload and status, over the canvas */

@@ -301,7 +301,7 @@ function setWindow(timeWindow) {
 
 // Adding anything (a turn, an Insight, a Thread) returns to showing everything, unless the window
 // takes in today, where the new thing belongs.
-const added = () => setWindow(afterAdding(state.timeWindow, today()));
+const showAfterAdding = () => setWindow(afterAdding(state.timeWindow, today()));
 
 const activity = () => activityByDay([...state.threads.values()], [...state.insights.values()]);
 
@@ -330,7 +330,8 @@ const bubbles = createBubbles({
         thread.threadId === lastTalkedIn() && 'last talked in',
         drafts.has(thread.threadId) && 'unsent message',
     ].filter(Boolean),
-    isShown: (thread) => shown?.threads.has(thread.threadId) ?? true,
+    // A Thread being written in is in view whatever the window: the expanded one, and one with a draft.
+    isShown: (thread) => !shown || shown.threads.has(thread.threadId) || thread.threadId === state.expandedId || drafts.has(thread.threadId),
     onExpand: (threadId) => {
         expand(threadId);
         setStatus('');
@@ -430,9 +431,8 @@ newThread.addEventListener('click', async () => {
     const isNew = !state.threads.has(thread.threadId);
     if (isNew) addThread(thread);
     expand(thread.threadId);
-    added();
-    setStatus('');
-    if (!isNew) setStatus('This Thread is still empty: start here.');
+    showAfterAdding();
+    setStatus(isNew ? '' : 'This Thread is still empty: start here.');
 });
 
 // ---------- circles on the Artefact ----------
@@ -698,17 +698,25 @@ function messageNodes(text) {
 
 const circleOf = ({ id, cx, cy, r }) => ({ id, cx, cy, r });
 
+// A message on its way stays at the front of its Thread's draft until the server has saved it, so
+// a reload before then doesn't lose it. It is not in the message box meanwhile.
+const withSending = (sending, text) => [sending, text].filter(Boolean).join(' ');
+const withoutSending = (sending, text) => (sending && text.startsWith(sending) ? text.slice(sending.length).trimStart() : text);
+
 // Keep the expanded Thread's draft as it now is: the message, and every circle not yet sent,
 // dragged into the message or not.
 function keepDraft() {
-    if (!state.expandedId) return;
+    const thread = state.threads.get(state.expandedId);
+    if (!thread) return;
     const marks = [...state.marks.values()].filter((mark) => mark.turn === null).map(circleOf);
-    drafts.keep(state.expandedId, { text: readMessage(), marks });
+    drafts.keep(thread.threadId, { text: withSending(thread.sending, readMessage()), marks });
 }
 
 // Bring back the expanded Thread's draft: its message in the box, its circles on the photo.
 function showDraft() {
-    const { text, marks } = drafts.of(state.expandedId);
+    const thread = state.threads.get(state.expandedId);
+    const { text: kept, marks } = drafts.of(thread.threadId);
+    const text = withoutSending(thread.sending, kept);
     for (const circle of marks) {
         if (state.marks.has(circle.id)) continue; // sent since it was kept
         const mark = { ...circle, author: 'user', turn: null };
@@ -718,25 +726,22 @@ function showDraft() {
     chatInput.replaceChildren(...messageNodes(text));
 }
 
-// A message that was not saved goes back in its Thread's draft, before anything written since.
+// A message that was not saved goes back in the message box, before anything written since. If
+// its Thread is collapsed, it is still at the front of the draft.
 function returnToDraft(threadId, message) {
-    if (threadId === state.expandedId) {
-        chatInput.prepend(...messageNodes(message), document.createTextNode(' '));
-        keepDraft();
-        return;
-    }
-    const { text, marks } = drafts.of(threadId);
-    drafts.keep(threadId, { text: [message, text].filter(Boolean).join(' '), marks });
+    if (threadId !== state.expandedId) return;
+    chatInput.prepend(...messageNodes(message), document.createTextNode(' '));
+    keepDraft();
 }
 
-// The circles of a saved message are no longer part of its Thread's draft.
-function dropSentFromDraft(threadId) {
+// A saved message, and its circles, are no longer part of its Thread's draft.
+function dropSentFromDraft(threadId, message) {
     if (threadId === state.expandedId) {
         keepDraft();
         return;
     }
     const { text, marks } = drafts.of(threadId);
-    drafts.keep(threadId, { text, marks: marks.filter((circle) => !state.marks.has(circle.id)) });
+    drafts.keep(threadId, { text: withoutSending(message, text), marks: marks.filter((circle) => !state.marks.has(circle.id)) });
 }
 
 chatInput.addEventListener('input', keepDraft);
@@ -828,7 +833,7 @@ function showTurns() {
     });
     if (thread.sending) turns.push(said({ text: thread.sending }, 'turn--user'), turnEl('turn--ai turn--pending', 'fCrit is looking…'));
     else if (thread.notice?.error) turns.push(errorEl(thread.notice));
-    else if (thread.notice) turns.push(said(thread.notice, 'turn--ai turn--unsaved'));
+    else if (thread.notice) turns.push(said(thread.notice, 'turn--ai'));
     else if (!turns.length) turns.push(turnEl('turn--empty', 'Nothing said yet.'));
     chatThread.replaceChildren(...turns);
     chatThread.scrollTop = chatThread.scrollHeight;
@@ -853,13 +858,12 @@ async function send() {
         .filter((mark) => mark?.turn === null)
         .map(circleOf);
 
-    chatInput.replaceChildren();
-    keepDraft(); // its circles stay in the draft until the message is saved
+    chatInput.replaceChildren(); // the message and its circles stay in the draft until it is saved
     thread.sending = message;
     thread.notice = null;
     state.busy = true;
     showTurns();
-    added();
+    showAfterAdding();
     setStatus('');
 
     const res = await callServer('POST', '/api/turn', JSON.stringify({ threadId, message, marks }), {
@@ -874,7 +878,7 @@ async function send() {
     if (userTurn) {
         userTurn.marks.forEach(saveMark);
         thread.turns.push({ ...userTurn, saidAt: sentAt });
-        dropSentFromDraft(threadId);
+        dropSentFromDraft(threadId, message);
         refreshArtefactList(); // a saved turn makes this Artefact the most recently used
     } else {
         // Nothing of this exchange is kept: the message goes back in the draft to send again.
@@ -893,7 +897,7 @@ async function send() {
         thread.turns.push({ ...turn, saidAt: new Date().toISOString() });
     }
     if (threadId === state.expandedId) showTurns();
-    added();
+    showAfterAdding();
 }
 
 // ---------- Insights: highlighting a phrase keeps it ----------
@@ -948,7 +952,7 @@ function hideInsight(insight) {
 async function keepInsight(span) {
     const insight = { id: crypto.randomUUID(), ...span, keptAt: new Date().toISOString(), saving: true };
     showInsight(insight);
-    added();
+    showAfterAdding();
     setStatus('');
     const { id, threadId, turn, start, end } = insight;
     const res = await callServer('POST', '/api/insight', JSON.stringify({ id, threadId, turn, start, end }), {

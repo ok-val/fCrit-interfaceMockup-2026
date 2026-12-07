@@ -13,6 +13,10 @@ const STEPS = [
         title: 'Keep a phrase as an Insight',
         text: 'Select a phrase in an expanded Thread, yours or fCrit\'s, and it is kept and listed on the Thread\'s bubble. Hover it, or a turn, to see the circles it is about. Click it to remove it.',
     },
+    {
+        title: 'Look back with the Timeline',
+        text: 'The bar along the bottom says which stretch of time the canvas is showing. Coming back to an Artefact shows its last two sittings: press "Show everything" for the rest, or "Today only" to start from the bare Artefact. Open the Timeline to click a month or drag across a stretch.',
+    },
 ];
 
 const dialog = document.getElementById('tutorial--dialog');

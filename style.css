@@ -158,11 +158,6 @@ header {
     box-shadow: 1.5px 1.5px 8px rgba(82, 82, 82, 0.459);
 }
 
-#tutorial--dialog img {
-    width: 85vh;
-    border-radius: var(--border-radius);
-}
-
 #tutorial--dialog h1 {
     font-size: 1.66rem;
     color: #6a655f;

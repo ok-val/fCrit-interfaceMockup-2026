@@ -156,6 +156,7 @@ export function createTimeline({ container, labelOf, today, onWindow }) {
     }
 
     function drawBand(from, to) {
+        band.hidden = false;
         band.style.left = percent(from);
         band.style.width = percent(to - from);
     }
@@ -165,19 +166,20 @@ export function createTimeline({ container, labelOf, today, onWindow }) {
     // has no band.
     function drawWindow() {
         const held = inside();
-        band.hidden = !held.length;
         if (held.length) {
             drawn = timeWindow ? { from: cells.get(held[0]).start, to: endsLater() ? 1 : cells.get(held.at(-1)).end } : { from: 0, to: 1 };
             drawBand(drawn.from, drawn.to);
+        } else {
+            band.hidden = true;
         }
         for (const bar of months.querySelectorAll('.timeline--bar')) {
             bar.classList.toggle('is-in', inWindow(shownWindow(), bar.dataset.day));
         }
         for (const el of edges) {
-            const day = el.dataset.edge === 'start' ? held[0] : held.at(-1);
+            const day = el.dataset.edge === 'start' ? held[0] : endsLater() ? timeWindow.end : held.at(-1);
             el.setAttribute('aria-valuemin', 1);
             el.setAttribute('aria-valuemax', days.length);
-            el.setAttribute('aria-valuenow', days.indexOf(day) + 1);
+            el.setAttribute('aria-valuenow', (days.includes(day) ? days.indexOf(day) : days.length) + 1);
             el.setAttribute('aria-valuetext', day ? labelOf(day) : '');
         }
         nameWindow();
@@ -242,16 +244,19 @@ export function createTimeline({ container, labelOf, today, onWindow }) {
         drawWindow();
     });
 
-    // Arrow keys move an edge by one day with activity.
+    // Arrow keys move an edge by one day with activity. An end that is later than the last of them
+    // steps back to it.
     strip.addEventListener('keydown', (e) => {
         const { edge } = e.target.dataset;
         const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
         if (!edge || !step) return;
         e.preventDefault();
         const held = inside();
-        const at = { start: days.indexOf(held[0]), end: days.indexOf(held.at(-1)) };
+        if (!held.length) return;
+        const at = { start: days.indexOf(held[0]), end: endsLater() ? days.length : days.indexOf(held.at(-1)) };
+        if (at[edge] + step >= days.length) return; // nothing later to step to
         at[edge] += step;
-        if (at.start < 0 || at.end >= days.length || at.start > at.end) return;
+        if (at.start < 0 || at.start > at.end) return;
         pick(days.slice(at.start, at.end + 1), edge);
     });
 

@@ -68,4 +68,9 @@ function showTutorial() {
 }
 
 document.getElementById('btn--showTut').addEventListener('click', showTutorial);
-showTutorial();
+
+// On arrival. If the sign-in dialog (auth.js) got there first, the tutorial waits for it to close
+// rather than cover it.
+const signIn = document.getElementById('sign-in');
+if (signIn.open) signIn.addEventListener('close', showTutorial, { once: true });
+else showTutorial();

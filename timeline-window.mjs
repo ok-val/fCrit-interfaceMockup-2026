@@ -31,21 +31,55 @@ export function activityByDay(threads, insights) {
 export const inWindow = ({ start, end }, day) => start <= day && day <= end;
 
 /**
- * A window drawn in to the days with activity in it, or null (everything) if it holds none of them
- * or all of them.
+ * A window as it holds once drawn in to the days with activity in it. One that takes in today
+ * still ends today, where new work belongs, and can be of today alone before anything is done
+ * today. It is null (everything) if it holds every day with activity, or none of them and not today.
  * @param {{ start: string, end: string } | null} timeWindow
  * @param {string[]} days  the days with activity, earliest first
+ * @param {string} today
  */
-export function settle(timeWindow, days) {
-    if (!timeWindow) return null;
+export function settle(timeWindow, days, today) {
+    if (!timeWindow || !days.length) return null;
     const inside = days.filter((day) => inWindow(timeWindow, day));
-    if (!inside.length || inside.length === days.length) return null;
-    return { start: inside[0], end: inside.at(-1) };
+    if (inside.length === days.length) return null;
+    const toToday = inWindow(timeWindow, today);
+    if (!inside.length) return toToday ? { start: today, end: today } : null;
+    return { start: inside[0], end: toToday ? today : inside.at(-1) };
+}
+
+/**
+ * The window an Artefact opens on when it is come back to: its last two sittings before today,
+ * through today. A sitting is a day with activity. Null (everything) if that is all there is.
+ * @param {string[]} days  the days with activity, earliest first
+ * @param {string} today
+ */
+export function arrivalWindow(days, today) {
+    const before = days.filter((day) => day < today);
+    if (before.length < 2) return null;
+    return settle({ start: before.at(-2), end: today }, days, today);
+}
+
+/**
+ * The window after something is added (a turn, an Insight, a Thread): kept if it takes in today,
+ * where the new thing belongs, and otherwise null (everything).
+ */
+export const afterAdding = (timeWindow, today) => (timeWindow && inWindow(timeWindow, today) ? timeWindow : null);
+
+/**
+ * What kind of window is in force, for the Timeline to say.
+ * @returns {'everything' | 'today' | 'last-2-sittings' | 'range'}
+ */
+export function nameOf(timeWindow, days, today) {
+    if (!timeWindow) return 'everything';
+    if (timeWindow.start === today && timeWindow.end === today) return 'today';
+    const arrival = arrivalWindow(days, today);
+    if (arrival && arrival.start === timeWindow.start && arrival.end === timeWindow.end) return 'last-2-sittings';
+    return 'range';
 }
 
 /**
  * What was made or returned to in a window, by id. Keeping an Insight counts as returning to its
- * Thread and to its turn's marks.
+ * Thread and to its turn's marks. A Thread started in the window is shown before its first turn.
  * @param {{ start: string, end: string }} timeWindow
  */
 export function madeOrReturnedTo(timeWindow, threads, insights) {
@@ -55,7 +89,8 @@ export function madeOrReturnedTo(timeWindow, threads, insights) {
         found.threads.add(threadId);
         markIds(turn.text).forEach((id) => found.marks.add(id));
     };
-    for (const { threadId, turns } of threads) {
+    for (const { threadId, startedAt, turns } of threads) {
+        if (!turns.length && startedAt && isIn(startedAt)) found.threads.add(threadId);
         for (const turn of turns) if (isIn(turn.saidAt)) returnTo(threadId, turn);
         for (const insight of insights) {
             if (insight.threadId !== threadId || !isIn(insight.keptAt)) continue;

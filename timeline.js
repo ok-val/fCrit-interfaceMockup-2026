@@ -1,9 +1,11 @@
-// The Timeline: a calendar strip along the bottom of the Insight Canvas, with a bar for each day
-// with activity. Clicking a month, dragging across a stretch or dragging an edge sets the window,
-// which always starts and ends on days with activity. What a window shows is worked out in
+// The Timeline: along the bottom of the Insight Canvas, a thin bar that always says which window
+// of time is in force and carries "Today only" and "Show everything", over a calendar strip that
+// folds away. The strip has a bar for each day with activity. Clicking a month, dragging across a
+// stretch or dragging an edge sets the window, which starts on a day with activity and ends on one,
+// or today. Folding the strip never changes the window. What a window shows is worked out in
 // timeline-window.mjs.
 
-import { inWindow } from './timeline-window.mjs';
+import { inWindow, nameOf } from './timeline-window.mjs';
 
 const DRAG_FROM = 4; // px the pointer moves before a press is a drag
 const GAP = 0.025; // a run of empty months, as a share of the width of all the months with activity
@@ -58,14 +60,25 @@ function layOut(days) {
  * @param {object} page
  * @param {HTMLElement} page.container  hidden while there is nothing to show
  * @param {(day: string) => string} page.labelOf  a day ('YYYY-MM-DD') in words
+ * @param {() => string} page.today  the day it is now
  * @param {(timeWindow: { start: string, end: string } | null) => void} page.onWindow  the designer
  *   set a window of time, or chose to show everything (null)
  */
-export function createTimeline({ container, labelOf, onWindow }) {
+export function createTimeline({ container, labelOf, today, onWindow }) {
+    const fold = make('button', 'timeline--fold');
+    fold.type = 'button';
+    fold.append(make('span', 'material-symbols-outlined', 'expand_more'), make('span', '', 'Timeline'));
     const label = make('p', 'timeline--label');
-    const everything = make('button', 'timeline--everything', 'Show everything');
-    everything.type = 'button';
+    label.setAttribute('role', 'status');
+    const hint = make('p', 'timeline--hint', 'Click a month, or drag across a stretch.');
+    const [todayOnly, everything] = ['Today only', 'Show everything'].map((text) => {
+        const button = make('button', 'timeline--button', text);
+        button.type = 'button';
+        return button;
+    });
     const strip = make('div', 'timeline--strip');
+    strip.id = 'timeline--strip';
+    fold.setAttribute('aria-controls', strip.id);
     const months = make('div', 'timeline--months');
     const band = make('div', 'timeline--band');
     const edges = ['start', 'end'].map((edge) => {
@@ -77,7 +90,7 @@ export function createTimeline({ container, labelOf, onWindow }) {
         return el;
     });
     const head = make('div', 'timeline--head');
-    head.append(label, everything);
+    head.append(fold, label, hint, todayOnly, everything);
     band.append(...edges);
     strip.append(months, band);
     container.append(head, strip);
@@ -87,9 +100,32 @@ export function createTimeline({ container, labelOf, onWindow }) {
     let timeWindow = null;
     let segments = [];
     let cells = new Map();
+    let drawn = { from: 0, to: 1 }; // the band, along the strip
     let press = null; // { x, from, edge, offset, moved }: x in px, from and offset along the strip
+    let isOpen = true;
 
     const shownWindow = () => timeWindow ?? { start: days[0], end: days.at(-1) };
+    // The days with activity in the window, which the band runs between.
+    const inside = () => days.filter((day) => inWindow(shownWindow(), day));
+    // A window can end today with nothing done since the last day with activity.
+    const endsLater = () => !!timeWindow && timeWindow.end > days.at(-1);
+
+    function setOpen(open) {
+        isOpen = open;
+        fold.setAttribute('aria-expanded', String(open));
+        strip.hidden = hint.hidden = !open;
+    }
+
+    function nameWindow() {
+        const { start, end } = shownWindow();
+        const name = nameOf(timeWindow, days, today());
+        if (name === 'everything') label.textContent = 'Everything';
+        else if (name === 'today') label.textContent = 'Today only';
+        else if (name === 'last-2-sittings') label.textContent = 'Last 2 sittings';
+        else label.textContent = start === end ? labelOf(start) : `${labelOf(start)} – ${labelOf(end)}`;
+        todayOnly.disabled = name === 'today';
+        everything.disabled = name === 'everything';
+    }
 
     function drawMonths() {
         let year = null;
@@ -124,23 +160,27 @@ export function createTimeline({ container, labelOf, onWindow }) {
         band.style.width = percent(to - from);
     }
 
+    // The band runs between the window's days with activity, and on to the strip's end if the
+    // window ends later than the last of them. A window of today alone, with nothing done today,
+    // has no band.
     function drawWindow() {
-        const { start, end } = shownWindow();
-        if (timeWindow) drawBand(cells.get(start).start, cells.get(end).end);
-        else drawBand(0, 1);
+        const held = inside();
+        band.hidden = !held.length;
+        if (held.length) {
+            drawn = timeWindow ? { from: cells.get(held[0]).start, to: endsLater() ? 1 : cells.get(held.at(-1)).end } : { from: 0, to: 1 };
+            drawBand(drawn.from, drawn.to);
+        }
         for (const bar of months.querySelectorAll('.timeline--bar')) {
             bar.classList.toggle('is-in', inWindow(shownWindow(), bar.dataset.day));
         }
         for (const el of edges) {
-            const day = shownWindow()[el.dataset.edge];
+            const day = el.dataset.edge === 'start' ? held[0] : held.at(-1);
             el.setAttribute('aria-valuemin', 1);
             el.setAttribute('aria-valuemax', days.length);
             el.setAttribute('aria-valuenow', days.indexOf(day) + 1);
-            el.setAttribute('aria-valuetext', labelOf(day));
+            el.setAttribute('aria-valuetext', day ? labelOf(day) : '');
         }
-        everything.hidden = !timeWindow;
-        if (!timeWindow) label.textContent = 'Everything. Click a month, or drag across a stretch.';
-        else label.textContent = start === end ? labelOf(start) : `${labelOf(start)} – ${labelOf(end)}`;
+        nameWindow();
     }
 
     // Where the pointer is along the strip, from 0 to 1.
@@ -152,14 +192,16 @@ export function createTimeline({ container, labelOf, onWindow }) {
     // The stretch being dragged out: [from, to] along the strip. An edge stops at the window's other end.
     function stretch(e) {
         const x = clamp(along(e) - press.offset, 0, 1);
-        const { start, end } = shownWindow();
-        if (press.edge === 'start') return [Math.min(x, cells.get(end).middle), timeWindow ? cells.get(end).end : 1];
-        if (press.edge === 'end') return [timeWindow ? cells.get(start).start : 0, Math.max(x, cells.get(start).middle)];
+        const held = inside();
+        if (press.edge === 'start') return [Math.min(x, cells.get(held.at(-1)).middle), drawn.to];
+        if (press.edge === 'end') return [drawn.from, Math.max(x, cells.get(held[0]).middle)];
         return [Math.min(x, press.from), Math.max(x, press.from)];
     }
 
-    function pick(inside) {
-        if (inside.length) onWindow({ start: inside[0], end: inside.at(-1) });
+    // Set the window to a run of days with activity. Moving the start of a window that ends later
+    // than the last of them leaves its end where it is.
+    function pick(picked, edge = null) {
+        if (picked.length) onWindow({ start: picked[0], end: edge === 'start' && endsLater() ? timeWindow.end : picked.at(-1) });
         else drawWindow();
     }
 
@@ -187,7 +229,7 @@ export function createTimeline({ container, labelOf, onWindow }) {
         if (!press) return;
         if (press.moved) {
             const [from, to] = stretch(e);
-            pick(days.filter((day) => from <= cells.get(day).middle && cells.get(day).middle <= to));
+            pick(days.filter((day) => from <= cells.get(day).middle && cells.get(day).middle <= to), press.edge);
         } else if (!press.edge) {
             const month = segments.find((s) => s.start <= press.from && press.from <= s.start + s.width);
             pick(month?.key ? days.filter((day) => day.startsWith(month.key)) : []);
@@ -206,20 +248,24 @@ export function createTimeline({ container, labelOf, onWindow }) {
         const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
         if (!edge || !step) return;
         e.preventDefault();
-        const at = { start: days.indexOf(shownWindow().start), end: days.indexOf(shownWindow().end) };
+        const held = inside();
+        const at = { start: days.indexOf(held[0]), end: days.indexOf(held.at(-1)) };
         at[edge] += step;
         if (at.start < 0 || at.end >= days.length || at.start > at.end) return;
-        onWindow({ start: days[at.start], end: days[at.end] });
+        pick(days.slice(at.start, at.end + 1), edge);
     });
 
+    fold.addEventListener('click', () => setOpen(!isOpen));
+    todayOnly.addEventListener('click', () => onWindow({ start: today(), end: today() }));
     everything.addEventListener('click', () => onWindow(null));
+    setOpen(true);
 
     return {
         /**
          * Show the days with activity, or draw them again after a change.
          * @param {Map<string, number>} done  how much was done on each day, earliest first
-         * @param {{ start: string, end: string } | null} chosen  the window, starting and ending
-         *   on days with activity, or null for everything
+         * @param {{ start: string, end: string } | null} chosen  the window as settled
+         *   (timeline-window.mjs), or null for everything
          */
         show(done, chosen) {
             press = null; // the strip a drag began on is about to change
@@ -231,6 +277,11 @@ export function createTimeline({ container, labelOf, onWindow }) {
             ({ segments, cells } = layOut(days));
             drawMonths();
             drawWindow();
+        },
+
+        /** Fold the strip away, down to the bar. The window stays as it is. */
+        fold() {
+            setOpen(false);
         },
     };
 }

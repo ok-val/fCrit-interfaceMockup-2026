@@ -17,7 +17,7 @@ import { createDrafts } from './drafts.mjs';
 import { clearPointers, drawPointers } from './pointers.js';
 import { createThreadPanel } from './thread-panel.js';
 import { createTimeline } from './timeline.js';
-import { activityByDay, madeOrReturnedTo, markIds, settle } from './timeline-window.mjs';
+import { activityByDay, afterAdding, arrivalWindow, dayOf, madeOrReturnedTo, markIds, settle } from './timeline-window.mjs';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const DISPLAY_LONG_EDGE = 640; // px on the Insight Canvas, at no zoom
@@ -219,7 +219,9 @@ async function refreshArtefactList() {
 
 /**
  * Show an Artefact from the server, by one of its Threads (a ThreadView, lib/api.mjs). Every Thread
- * is collapsed; only an Artefact with nothing said yet starts with its Thread expanded.
+ * is collapsed; only an Artefact with nothing said yet starts with its Thread expanded. The
+ * Timeline starts folded, on the last two sittings through today: neither the window nor whether
+ * the strip was open is remembered from the last visit.
  */
 function showThread({ artefactId, photo, marks, otherThreads, ...thread }) {
     clearPage();
@@ -233,6 +235,8 @@ function showThread({ artefactId, photo, marks, otherThreads, ...thread }) {
     artefact.hidden = false;
 
     for (const t of [thread, ...otherThreads].sort((a, b) => a.n - b.n)) addThread(t);
+    state.timeWindow = arrivalWindow([...activity().keys()], today());
+    timeline.fold();
     showTimeline(); // before centring: it takes some of the viewport's height
 
     // Centre the Artefact, with the column of bubbles beside it, in the viewport, wherever the
@@ -259,6 +263,11 @@ function addThread({ insights, ...thread }) {
     for (const i of insights) state.insights.set(i.id, { ...i, threadId: thread.threadId });
 }
 
+// The day it is now, in the tester's own time.
+function today() {
+    return dayOf(new Date().toISOString());
+}
+
 const turnClass = (turn) => (turn.author === 'user' ? 'turn--user' : 'turn--ai');
 
 const titleOf = (thread) => [`Thread ${thread.n}`, thread.startedAt && dayLabel(thread.startedAt)].filter(Boolean).join(' · ');
@@ -281,6 +290,7 @@ let shown = null;
 const timeline = createTimeline({
     container: document.getElementById('timeline'),
     labelOf: (day) => dayLabel(`${day}T00:00`),
+    today,
     onWindow: setWindow,
 });
 
@@ -289,13 +299,16 @@ function setWindow(timeWindow) {
     showInsightCanvas();
 }
 
-// Adding anything (a turn, an Insight, a Thread) leaves the Timeline.
-const showEverything = () => setWindow(null);
+// Adding anything (a turn, an Insight, a Thread) returns to showing everything, unless the window
+// takes in today, where the new thing belongs.
+const added = () => setWindow(afterAdding(state.timeWindow, today()));
+
+const activity = () => activityByDay([...state.threads.values()], [...state.insights.values()]);
 
 function showTimeline() {
-    const activity = activityByDay([...state.threads.values()], [...state.insights.values()]);
-    state.timeWindow = settle(state.timeWindow, [...activity.keys()]);
-    timeline.show(activity, state.timeWindow);
+    const done = activity();
+    state.timeWindow = settle(state.timeWindow, [...done.keys()], today());
+    timeline.show(done, state.timeWindow);
 }
 
 const bubbles = createBubbles({
@@ -417,7 +430,7 @@ newThread.addEventListener('click', async () => {
     const isNew = !state.threads.has(thread.threadId);
     if (isNew) addThread(thread);
     expand(thread.threadId);
-    showEverything();
+    added();
     setStatus('');
     if (!isNew) setStatus('This Thread is still empty: start here.');
 });
@@ -846,7 +859,7 @@ async function send() {
     thread.notice = null;
     state.busy = true;
     showTurns();
-    showEverything();
+    added();
     setStatus('');
 
     const res = await callServer('POST', '/api/turn', JSON.stringify({ threadId, message, marks }), {
@@ -880,7 +893,7 @@ async function send() {
         thread.turns.push({ ...turn, saidAt: new Date().toISOString() });
     }
     if (threadId === state.expandedId) showTurns();
-    showEverything();
+    added();
 }
 
 // ---------- Insights: highlighting a phrase keeps it ----------
@@ -935,7 +948,7 @@ function hideInsight(insight) {
 async function keepInsight(span) {
     const insight = { id: crypto.randomUUID(), ...span, keptAt: new Date().toISOString(), saving: true };
     showInsight(insight);
-    showEverything();
+    added();
     setStatus('');
     const { id, threadId, turn, start, end } = insight;
     const res = await callServer('POST', '/api/insight', JSON.stringify({ id, threadId, turn, start, end }), {

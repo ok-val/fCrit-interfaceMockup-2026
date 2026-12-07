@@ -823,11 +823,11 @@ button {
     color: #9b9b9b;
 }
 
-/* The Timeline (timeline.js): a calendar strip along the bottom of the Insight Canvas */
+/* The Timeline (timeline.js): a bar naming the window in force, over a calendar strip that folds away */
 
 #timeline {
     --ink: #6a655f;
-    padding: 6px 24px 10px;
+    padding: 4px 24px;
     border-top: 1px solid var(--border-color);
     border-radius: 0 0 var(--border-radius) var(--border-radius);
     background-color: var(--chat-thread-bg-color);
@@ -836,19 +836,39 @@ button {
 }
 
 #timeline[hidden],
-.timeline--everything[hidden] {
+.timeline--strip[hidden],
+.timeline--hint[hidden],
+.timeline--band[hidden] {
     display: none;
 }
 
 .timeline--head {
     display: flex;
-    justify-content: space-between;
     align-items: center;
+    gap: 8px;
     height: 28px;
     font-size: 0.9em;
 }
 
-.timeline--everything {
+.timeline--label {
+    font-weight: 600;
+}
+
+.timeline--hint {
+    color: #9b9b9b;
+}
+
+/* "Today only" and "Show everything" sit at the right */
+.timeline--button {
+    flex: none;
+}
+
+.timeline--hint + .timeline--button {
+    margin-left: auto;
+}
+
+.timeline--fold,
+.timeline--button {
     padding: 1px 8px;
     border: 1px solid var(--border-color);
     border-radius: var(--border-radius);
@@ -857,13 +877,35 @@ button {
     cursor: pointer;
 }
 
-.timeline--everything:hover {
+.timeline--fold {
+    gap: 2px;
+    padding-left: 2px;
+}
+
+.timeline--fold .material-symbols-outlined {
+    font-size: 1.6em;
+    color: inherit;
+}
+
+.timeline--fold[aria-expanded="false"] .material-symbols-outlined {
+    transform: rotate(180deg);
+}
+
+.timeline--fold:hover,
+.timeline--button:hover:not(:disabled) {
     background-color: var(--btn-hover-color);
+}
+
+.timeline--button:disabled {
+    color: #b5b1ac;
+    background-color: transparent;
+    cursor: default;
 }
 
 .timeline--strip {
     position: relative;
     height: 68px;
+    margin: 2px 0 6px;
     background-color: white;
     cursor: crosshair;
     touch-action: none;

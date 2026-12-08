@@ -1,5 +1,6 @@
-// The conversation: upload a photo, expand a Thread, circle places on the Artefact, drag circles
-// into the message, send it, and show fCrit's turn with its circles inline and on the Artefact.
+// The conversation: upload a photo, expand a Thread, circle places on the Artefact, each circle
+// going into the message as it is drawn, send it, and show fCrit's turn with its circles inline
+// and on the Artefact. A circle that already exists is dragged into a message to point at it again.
 // Everything sent is saved on the server as it happens (server/api.mjs): on sign-in the page opens the
 // most recently used Artefact, and each message sends only its text and the circles first drawn for
 // it. The Artefact list across the top of the Insight Canvas holds every Artefact, most recently
@@ -52,7 +53,8 @@ const state = {
     threads: new Map(),
     photo: null, // { b64, width, height }
     // id -> { id, cx, cy, r, author, turn }. turn is null for a circle of the expanded Thread's
-    // draft, until a saved message uses it; other Threads' drafts are put away (drafts.mjs).
+    // draft, until a saved message uses it; other Threads' drafts are put away (drafts.mjs). A
+    // draft's circle is here only while its message contains it.
     marks: new Map(),
     insights: new Map(), // id -> { id, threadId, turn, start, end, phrase, author, keptAt }: a span of the turn's text
     timeWindow: null, // the Timeline's { start, end } days, or null to show everything
@@ -60,6 +62,13 @@ const state = {
 };
 
 const drafts = createDrafts(window.localStorage);
+
+// id -> { id, cx, cy, r }: every circle drawn for the expanded Thread's draft and not yet saved,
+// also one deleted from the message since the Thread was expanded, which comes back if its ◯ does.
+const drawn = new Map();
+
+// Where the caret last was in the message box (a Range), or null if it never was there.
+let caret = null;
 
 function setStatus(text, isError = false) {
     statusLine.textContent = text;
@@ -121,7 +130,7 @@ uploadInput.addEventListener('change', async () => {
         return;
     }
     showThread(res.data.thread);
-    setStatus('Circle a place with the brush, then drag the circle into your message.');
+    setStatus('Circle a place with the brush: the circle goes into your message.');
     refreshArtefactList();
 });
 
@@ -131,6 +140,8 @@ uploadInput.addEventListener('change', async () => {
 function clearPage() {
     arm(false);
     Object.assign(state, { artefactId: null, expandedId: null, threads: new Map(), photo: null, marks: new Map(), insights: new Map(), timeWindow: null });
+    drawn.clear();
+    caret = null;
     bubbles.clear();
     panel.close();
     showTimeline();
@@ -379,10 +390,11 @@ function expand(threadId) {
     showTurns();
     showInsightCanvas();
     chatInput.focus();
+    putCaret(endOfMessage()); // writing carries on where the message ends
 }
 
-// Send the expanded Thread back to its resting place. Its draft is put away, and its circles leave
-// the photo.
+// Send the expanded Thread back to its resting place. Its draft is put away, its circles leave
+// the photo, and a circle deleted from its message is forgotten.
 function collapse({ redraw = true } = {}) {
     if (!state.expandedId) return;
     keepDraft();
@@ -394,6 +406,8 @@ function collapse({ redraw = true } = {}) {
         markEl(id)?.remove();
         state.marks.delete(id);
     }
+    drawn.clear();
+    caret = null;
     state.expandedId = null;
     panel.close();
     chatThread.replaceChildren();
@@ -463,6 +477,7 @@ const markEl = (id) => marksSvg.querySelector(`[data-mark-id="${CSS.escape(id)}"
 
 // A mark the server has saved, drawn as it now is.
 function saveMark(mark) {
+    drawn.delete(mark.id);
     state.marks.set(mark.id, mark);
     markEl(mark.id)?.remove();
     drawMark(mark);
@@ -579,18 +594,18 @@ brush.addEventListener('click', (e) => {
 
     marksSvg.addEventListener('pointerup', () => {
         if (!points) return;
-        const mark = { id: crypto.randomUUID(), ...fitCircle(points), author: 'user', turn: null };
+        const circle = { id: crypto.randomUUID(), ...fitCircle(points) };
         trail.remove();
         points = trail = null;
-        state.marks.set(mark.id, mark);
-        drawMark(mark);
-        keepDraft();
+        if (!state.expandedId) return; // signed out meanwhile
+        drawn.set(circle.id, circle);
         arm(false);
-        setStatus('Drag the circle into your message, where you mean it.');
+        putInMessage(circle.id);
+        setStatus('The circle is in your message. Delete it there to remove it.');
     });
 })();
 
-// ---------- dragging a circle into the message ----------
+// ---------- circles in the message: a new one goes in by itself, an existing one is dragged in ----------
 
 function inlineMark(id, { editable }) {
     const mark = state.marks.get(id);
@@ -600,9 +615,102 @@ function inlineMark(id, { editable }) {
     el.contentEditable = 'false';
     el.textContent = '◯';
     el.title = editable ? 'A circle on the Artefact' : 'Drag into your message to point at this again';
-    linkHover(el, id);
-    if (!editable) makeMarkDraggable(el, id);
+    if (!editable) {
+        linkHover(el, id);
+        makeMarkDraggable(el, id);
+    }
     return el;
+}
+
+// A circle in the message box lights up its circle on the Artefact, also one the browser put back
+// there itself (undo, paste).
+for (const [moved, isOver] of [['pointerover', true], ['pointerout', false]]) {
+    chatInput.addEventListener(moved, (e) => {
+        const id = e.target.closest?.('[data-mark-id]')?.dataset.markId;
+        if (id) markEl(id)?.classList.toggle('is-hot', isOver);
+    });
+}
+
+document.addEventListener('selectionchange', () => {
+    const sel = window.getSelection();
+    if (sel.rangeCount && chatInput.contains(sel.getRangeAt(0).endContainer)) caret = sel.getRangeAt(0).cloneRange();
+});
+
+// The line break the browser leaves at the end of the box, once it has been emptied, is no part
+// of the message.
+const fillerBreak = () => (chatInput.lastChild?.nodeName === 'BR' ? chatInput.lastChild : null);
+
+function endOfMessage() {
+    const end = document.createRange();
+    end.selectNodeContents(chatInput);
+    if (fillerBreak()) end.setEndBefore(fillerBreak());
+    end.collapse(false);
+    return end;
+}
+
+function putCaret(at) {
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(at);
+    caret = at.cloneRange();
+}
+
+// The words that touch a place in the message box, before it (-1) or after it (1), if any do.
+function wordsBeside(at, side) {
+    let node = at.endContainer;
+    let words;
+    if (node.nodeType === Node.TEXT_NODE) {
+        words = side < 0 ? node.data.slice(0, at.endOffset) : node.data.slice(at.endOffset);
+    } else {
+        node = node.childNodes[at.endOffset - (side < 0 ? 1 : 0)];
+        if (node?.nodeType !== Node.TEXT_NODE) return '';
+        words = node.data;
+    }
+    while (!words) {
+        node = side < 0 ? node.previousSibling : node.nextSibling;
+        if (node?.nodeType !== Node.TEXT_NODE) return '';
+        words = node.data;
+    }
+    return words;
+}
+
+// Put a circle's ◯ into the message at a place, with the caret after it. It goes in as typing
+// does, through the browser's own editing, so undo takes it out again and the draft is kept. A
+// place inside another ◯ is the place after it.
+function insertMark(id, at, { before = '', after = ' ' } = {}) {
+    at.collapse(false);
+    const within = (at.endContainer.nodeType === Node.TEXT_NODE ? at.endContainer.parentElement : at.endContainer).closest('[data-mark-id]');
+    if (within) {
+        at.setEndAfter(within);
+        at.collapse(false);
+    }
+    const html = `${before}${inlineMark(id, { editable: true }).outerHTML}${after}`;
+    chatInput.focus();
+    putCaret(at);
+    if (document.execCommand('insertHTML', false, html)) return;
+    // A browser without that command: the ◯ still goes in, though undo won't know of it.
+    at.insertNode(at.createContextualFragment(html));
+    at.collapse(false);
+    putCaret(at);
+    keepDraft();
+}
+
+// Put a circle just drawn into the message, where the caret last was or at the message's end, and
+// after any selected words. A space parts it from a word before it, one follows it, and the
+// caret sits after that space, so writing carries on.
+function putInMessage(id) {
+    const at = caret && chatInput.contains(caret.endContainer) ? caret.cloneRange() : endOfMessage();
+    at.collapse(false);
+    const afterAWord = /[\p{L}\p{N}]$/u.test(wordsBeside(at, -1));
+    const beforeASpace = /^[ \u00a0]/.test(wordsBeside(at, 1));
+    insertMark(id, at, { before: afterAWord ? ' ' : '', after: beforeASpace ? '' : ' ' });
+    if (!beforeASpace) return;
+    let words = chatInput.querySelector(`[data-mark-id="${CSS.escape(id)}"]`)?.nextSibling;
+    while (words?.nodeType === Node.TEXT_NODE && !words.data) words = words.nextSibling;
+    if (words?.nodeType !== Node.TEXT_NODE) return;
+    const afterTheSpace = document.createRange();
+    afterTheSpace.setStart(words, 1);
+    putCaret(afterTheSpace);
 }
 
 function caretRangeAt(x, y) {
@@ -617,23 +725,8 @@ function caretRangeAt(x, y) {
 }
 
 function dropInlineMark(id, x, y) {
-    let range = caretRangeAt(x, y);
-    if (!range || !chatInput.contains(range.startContainer)) {
-        range = document.createRange();
-        range.selectNodeContents(chatInput);
-        range.collapse(false);
-    }
-    const el = inlineMark(id, { editable: true });
-    range.insertNode(el);
-    const space = document.createTextNode(' ');
-    el.after(space);
-    chatInput.focus();
-    const sel = window.getSelection();
-    sel.removeAllRanges();
-    const after = document.createRange();
-    after.setStartAfter(space);
-    sel.addRange(after);
-    keepDraft();
+    const at = caretRangeAt(x, y);
+    insertMark(id, at && chatInput.contains(at.startContainer) ? at : endOfMessage());
 }
 
 // Circles on the Artefact, and circles in sent turns, can be dragged into the message, so only
@@ -672,15 +765,15 @@ function makeMarkDraggable(el, id) {
 
 // ---------- composing and sending ----------
 
-// The message as text with marks as {<markId>}. Typed braces become parentheses, so they can't
-// be read as marks.
+// The message as the box holds it, spaces at its ends included, with marks as {<markId>}. Typed
+// braces become parentheses, so they can't be read as marks.
 function readMessage() {
     let text = '';
     const walk = (node) => {
         for (const child of node.childNodes) {
             if (child.nodeType === Node.TEXT_NODE) text += typedText(child.textContent);
             else if (child.dataset?.markId) text += `{${child.dataset.markId}}`;
-            else if (child.nodeName === 'BR') text += '\n';
+            else if (child.nodeName === 'BR') text += child === fillerBreak() ? '' : '\n';
             else {
                 if (child.nodeName === 'DIV' && text) text += '\n';
                 walk(child);
@@ -688,7 +781,7 @@ function readMessage() {
         }
     };
     walk(chatInput);
-    return text.replace(/ /g, ' ').trim();
+    return text.replace(/ /g, ' ');
 }
 
 // A message's text as it goes in the message box.
@@ -709,25 +802,46 @@ function messageNodes(text) {
 
 // ---------- drafts: each Thread's unsent message and circles, kept in this browser ----------
 
-const circleOf = ({ id, cx, cy, r }) => ({ id, cx, cy, r });
-
-// Keep the expanded Thread's draft as it now is: the message, and every circle not yet sent,
-// dragged into the message or not.
+// Keep the expanded Thread's draft as the message box now has it. The draft says which circles the
+// message holds (drafts.mjs): those are on the Artefact, and no other of the draft's is.
 function keepDraft() {
     if (!state.expandedId) return;
-    const marks = [...state.marks.values()].filter((mark) => mark.turn === null).map(circleOf);
-    drafts.write(state.expandedId, { text: readMessage(), marks });
+    for (const el of chatInput.querySelectorAll('[data-mark-id]')) {
+        // Pasted in: a circle this Thread no longer knows goes, and one it knows stays whole and
+        // looks as the others do.
+        if (!state.marks.has(el.dataset.markId) && !drawn.has(el.dataset.markId)) {
+            el.remove();
+            continue;
+        }
+        el.contentEditable = 'false';
+        el.removeAttribute('style');
+    }
+    drafts.write(state.expandedId, { text: readMessage(), marks: [...drawn.values()] });
+    showDraftCircles();
+}
+
+function showDraftCircles() {
+    const held = new Set(drafts.of(state.expandedId).marks.map((circle) => circle.id));
+    for (const [id, circle] of drawn) {
+        const isShown = state.marks.has(id);
+        if (held.has(id) && !isShown) {
+            const mark = { ...circle, author: 'user', turn: null };
+            state.marks.set(id, mark);
+            drawMark(mark);
+        } else if (!held.has(id) && isShown) {
+            markEl(id)?.remove();
+            state.marks.delete(id);
+        }
+    }
 }
 
 // Bring back the expanded Thread's draft: its message in the box, its circles on the photo.
 function showDraft() {
     const { text, marks } = drafts.of(state.expandedId);
     for (const circle of marks) {
-        if (state.marks.has(circle.id)) continue; // sent since it was kept
-        const mark = { ...circle, author: 'user', turn: null };
-        state.marks.set(mark.id, mark);
-        drawMark(mark);
+        if (!state.marks.has(circle.id)) drawn.set(circle.id, circle); // unless sent since it was kept
     }
+    showDraftCircles();
     chatInput.replaceChildren(...messageNodes(text));
 }
 
@@ -829,7 +943,7 @@ function showTurns() {
 async function send() {
     const thread = state.threads.get(state.expandedId);
     if (!thread) return;
-    if (!readMessage()) return;
+    if (!readMessage().trim()) return;
     if (state.busy) {
         setStatus('Wait for fCrit to finish, then send your message.', true);
         return;
@@ -837,7 +951,6 @@ async function send() {
     const { threadId } = thread;
     const sentAt = new Date().toISOString();
     keepDraft();
-    // Only the circles this message uses are sent: one drawn and never dragged in stays a draft.
     const sent = drafts.send(threadId);
     if (!sent) {
         setStatus('Wait for fCrit to finish, then send your message.', true); // on its way from another tab
@@ -869,7 +982,10 @@ async function send() {
         // Nothing of this exchange is kept: the message goes back in the draft to send again, and
         // in the message box, before anything written since, if its Thread is still expanded.
         drafts.notSaved(threadId);
-        if (threadId === state.expandedId) chatInput.prepend(...messageNodes(message), document.createTextNode(' '));
+        if (threadId === state.expandedId) {
+            chatInput.prepend(...messageNodes(message), document.createTextNode(' '));
+            if (document.activeElement !== chatInput) caret = endOfMessage();
+        }
     }
     if (res.status === 429) {
         // The daily turn limit: fCrit says so in its own voice. Nothing was saved, so the line

@@ -30,12 +30,12 @@ test("a Thread's draft comes back as it was, also after a reload", () => {
 test("each Thread has its own draft, or none", () => {
   const { drafts } = page();
   drafts.write("t1", { text: "one", marks: [] });
-  drafts.write("t2", { text: "", marks: [circle] });
+  drafts.write("t2", { text: "{m1} ", marks: [circle] });
   assert.deepEqual(drafts.of("t1"), { sending: null, text: "one", marks: [] });
-  assert.deepEqual(drafts.of("t2"), { sending: null, text: "", marks: [circle] });
+  assert.deepEqual(drafts.of("t2"), { sending: null, text: "{m1} ", marks: [circle] });
   assert.deepEqual(drafts.of("t3"), NONE);
   assert.equal(drafts.has("t1"), true);
-  assert.equal(drafts.has("t2"), true, "a circle drawn and not yet dragged in is a draft");
+  assert.equal(drafts.has("t2"), true, "a message that is only a circle is a draft");
   assert.equal(drafts.has("t3"), false);
 });
 
@@ -83,7 +83,7 @@ test("sending puts the message on its way, with the circles it uses, and empties
   const { drafts } = page();
   drafts.write("t1", { text: "this {m1} leans", marks: [circle, other] });
   assert.deepEqual(drafts.send("t1"), { message: "this {m1} leans", marks: [circle] });
-  assert.deepEqual(drafts.of("t1"), { sending: "this {m1} leans", text: "", marks: [circle, other] });
+  assert.deepEqual(drafts.of("t1"), { sending: "this {m1} leans", text: "", marks: [circle] });
   assert.equal(drafts.has("t1"), true);
 });
 
@@ -102,16 +102,17 @@ test("there is nothing to send without a message, or while one is on its way", (
   drafts.send("t1");
   drafts.write("t1", { text: "two", marks: [circle] });
   assert.equal(drafts.send("t1"), null);
-  assert.deepEqual(drafts.of("t1"), { sending: "one", text: "two", marks: [circle] });
+  assert.deepEqual(drafts.of("t1"), { sending: "one", text: "two", marks: [] });
 });
 
 test("a saved message leaves its draft, with the circles it used", () => {
   const { drafts } = page();
   drafts.write("t1", { text: "this {m1} leans", marks: [circle, other] });
   drafts.send("t1");
-  drafts.write("t1", { text: "and the leg", marks: [circle, other] }); // written while waiting
+  drafts.write("t1", { text: "and the {m2} leg", marks: [circle, other] }); // written while waiting
+  assert.deepEqual(drafts.of("t1").marks, [circle, other], "the message on its way still holds its circle");
   drafts.saved("t1");
-  assert.deepEqual(drafts.of("t1"), { sending: null, text: "and the leg", marks: [other] });
+  assert.deepEqual(drafts.of("t1"), { sending: null, text: "and the {m2} leg", marks: [other] });
 });
 
 test("a saved message with nothing written since leaves no draft", () => {
@@ -139,19 +140,20 @@ test("a Thread's message is on its way whatever is written in another Thread mea
   const { drafts } = page();
   drafts.write("t1", { text: "this {m1} leans", marks: [circle] });
   drafts.send("t1");
-  drafts.write("t2", { text: "elsewhere", marks: [other] });
+  drafts.write("t2", { text: "elsewhere {m2}", marks: [other] });
   drafts.saved("t1");
   assert.equal(drafts.has("t1"), false);
-  assert.deepEqual(drafts.of("t2"), { sending: null, text: "elsewhere", marks: [other] });
+  assert.deepEqual(drafts.of("t2"), { sending: null, text: "elsewhere {m2}", marks: [other] });
 });
 
 test("after a reload, a message on its way that the Thread now holds as the user's last turn was saved", () => {
   const { drafts, reload } = page();
-  drafts.write("t1", { text: "this {m1} leans", marks: [circle, other] });
+  drafts.write("t1", { text: "this {m1} leans", marks: [circle] });
   drafts.send("t1");
+  drafts.write("t1", { text: "{m2} ", marks: [circle, other] }); // drawn while waiting
   const after = reload().drafts;
   after.loaded("t1", "this {m1} leans");
-  assert.deepEqual(after.of("t1"), { sending: null, text: "", marks: [other] });
+  assert.deepEqual(after.of("t1"), { sending: null, text: "{m2} ", marks: [other] });
 });
 
 test("after a reload, a message on its way that the Thread does not hold goes back in the box", () => {
@@ -212,9 +214,50 @@ test("a full browser keeps the drafts it had, and still writes and sends until t
 
 test("a saved message leaves its draft also when another tab loaded the Thread while it was on its way", () => {
   const { drafts, reload } = page();
-  drafts.write("t1", { text: "this {m1} leans", marks: [circle, other] });
+  drafts.write("t1", { text: "this {m1} leans", marks: [circle] });
   drafts.send("t1");
   reload().drafts.loaded("t1", null); // the other tab, before the turn was saved
   drafts.saved("t1");
-  assert.deepEqual(drafts.of("t1"), { sending: null, text: "", marks: [other] });
+  assert.equal(drafts.has("t1"), false);
+});
+
+// Ticket 16: a new circle goes into the message at once, so a draft holds no circle outside it.
+
+test("a draft holds a circle only while the message in the box contains it", () => {
+  const { drafts } = page();
+  drafts.write("t1", { text: "this {m1} leans", marks: [circle, other] });
+  assert.deepEqual(drafts.of("t1").marks, [circle], "a circle the message does not contain is not held");
+  drafts.write("t1", { text: "this leans", marks: [circle, other] });
+  assert.deepEqual(drafts.of("t1").marks, [], "deleted from the message, it leaves the draft");
+  drafts.write("t1", { text: "this {m1} leans", marks: [circle, other] });
+  assert.deepEqual(drafts.of("t1").marks, [circle], "and comes back with it");
+});
+
+test("a draft kept when a circle could wait outside its message opens without those circles, and with its words", () => {
+  const storage = browser();
+  storage.setItem("fcrit:drafts", JSON.stringify({
+    t1: { text: "this {m1} leans", marks: [circle, other] },
+    t2: { text: "", marks: [other] },
+  }));
+  const drafts = createDrafts(storage);
+  assert.deepEqual(drafts.of("t1"), { sending: null, text: "this {m1} leans", marks: [circle] });
+  assert.equal(drafts.has("t2"), false, "unplaced circles alone are no draft");
+
+  drafts.write("t1", { text: "this {m1} leans back", marks: [circle] });
+  assert.deepEqual(JSON.parse(storage.getItem("fcrit:drafts")).t1.marks, [circle], "gone from storage at the next change");
+});
+
+test("the kept draft keeps the space at its end, and a sent message is trimmed", () => {
+  const { drafts, reload } = page();
+  drafts.write("t1", { text: "this {m1} ", marks: [circle] });
+  assert.equal(reload().drafts.of("t1").text, "this {m1} ");
+  assert.deepEqual(drafts.send("t1"), { message: "this {m1}", marks: [circle] });
+  assert.equal(drafts.of("t1").sending, "this {m1}");
+});
+
+test("a box of only spaces is no draft, and is not sent", () => {
+  const { drafts } = page();
+  drafts.write("t1", { text: "  \n ", marks: [] });
+  assert.equal(drafts.has("t1"), false);
+  assert.equal(drafts.send("t1"), null);
 });

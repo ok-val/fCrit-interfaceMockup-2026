@@ -513,6 +513,7 @@ button {
 
     width: 100%;
     font-size: inherit;
+    white-space: pre-wrap; /* the space after a circle is kept, with the caret after it */
 }
 
 #chat-input:focus {
@@ -1108,6 +1109,12 @@ canvas {
     background-color: white;
     border: 1.5px solid var(--mark-color);
     touch-action: none;
+}
+
+/* In the message box a circle is cut, copied and pasted with the words round it */
+#chat-input .inline-mark {
+    user-select: text;
+    cursor: text;
 }
 
 .inline-mark--user {

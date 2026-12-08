@@ -7,7 +7,7 @@ const STEPS = [
     },
     {
         title: 'Circle a place as you write',
-        text: 'In an expanded Thread, press the brush in the message box and draw round a place on the Artefact. Drag the circle into your message, where you mean it, then press Enter to send. A circle in an earlier turn can be dragged in the same way, to point at that place again. A message you haven\'t sent waits in its Thread, and its bubble says "unsent message".',
+        text: 'In an expanded Thread, press the brush in the message box and draw round a place on the Artefact. The circle goes into your message where your caret was. Delete it there to remove it. Press Enter to send. A circle on the Artefact, new or from an earlier turn, can be dragged into your message, to point at that place again. A message you haven\'t sent waits in its Thread, and its bubble says "unsent message".',
     },
     {
         title: 'Keep a phrase as an Insight',

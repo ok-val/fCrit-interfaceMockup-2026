@@ -1,7 +1,7 @@
-// Drafts: each Thread's unsent message, with the circles drawn for it, whether dragged into the
-// message yet or not, from the first keystroke until the server has saved it as a turn. They are
-// kept in this browser only: never sent to the server, there after a reload, and cleared on
-// sign-out.
+// Drafts: each Thread's unsent message, with the circles drawn for it, from the first keystroke
+// until the server has saved it as a turn. A draft holds a circle only while its message contains
+// it. They are kept in this browser only: never sent to the server, there after a reload, and
+// cleared on sign-out.
 //
 // The page says what happened (write, send, saved, notSaved, loaded) and asks what to show (of,
 // has). A message that was sent is "on its way": it stays in its draft, out of the message box,
@@ -14,8 +14,8 @@ const KEY = 'fcrit:drafts';
 /**
  * @typedef {{ id: string, cx: number, cy: number, r: number }} Circle
  * @typedef {{ sending: string | null, text: string, marks: Circle[] }} Draft
- *   sending: the message on its way, if any. text: the message in the box, with marks as
- *   {<markId>}. marks: every circle no saved turn uses yet.
+ *   sending: the message on its way, if any. text: the message in the box as it was typed, with
+ *   marks as {<markId>}. marks: the circles of either that no saved turn uses yet.
  *
  * @param {Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>} storage  the browser's localStorage
  */
@@ -37,17 +37,28 @@ export function createDrafts(storage) {
         }
     }
 
+    // The circles a message uses, in the order it first points at each.
+    const usedBy = (message, marks) => [...new Set(markIds(message))].map((id) => marks.find((circle) => circle.id === id)).filter(Boolean);
+
+    // A draft holds a circle only while the message in the box, or the one on its way, contains it.
+    const paired = ({ sending, text, marks }) => {
+        const used = usedBy(`${sending ?? ''}${text}`, marks);
+        return { sending, text, marks: marks.filter((circle) => used.includes(circle)) };
+    };
+
     /** @returns {Draft} */
     function draftIn(drafts, threadId) {
         const { sending = null, text = '', marks = [] } = drafts[threadId] ?? {};
-        return { sending, text, marks };
+        return paired({ sending, text, marks });
     }
 
-    // Change one Thread's draft. An empty one is no draft.
+    const isDraft = ({ sending, text }) => !!sending || !!text.trim();
+
+    // Change one Thread's draft. An empty one, or one of only spaces, is no draft.
     function change(threadId, how) {
         const drafts = read();
-        const { sending, text, marks } = how(draftIn(drafts, threadId));
-        if (sending || text || marks.length) drafts[threadId] = { ...(sending && { sending }), text, marks };
+        const { sending, text, marks } = paired(how(draftIn(drafts, threadId)));
+        if (isDraft({ sending, text })) drafts[threadId] = { ...(sending && { sending }), text, marks };
         else delete drafts[threadId];
         const kept = JSON.stringify(drafts);
         try {
@@ -58,8 +69,6 @@ export function createDrafts(storage) {
         }
     }
 
-    // The circles a message uses, in the order it first points at each.
-    const usedBy = (message, marks) => [...new Set(markIds(message))].map((id) => marks.find((circle) => circle.id === id)).filter(Boolean);
     const asSaved = ({ sending, text, marks }) => {
         const used = sending ? usedBy(sending, marks) : [];
         return { sending: null, text, marks: marks.filter((circle) => !used.includes(circle)) };
@@ -72,14 +81,14 @@ export function createDrafts(storage) {
             return draftIn(read(), threadId);
         },
 
-        /** Whether a Thread has a draft: a message in the box or on its way, or a circle no saved turn uses. */
+        /** Whether a Thread has a draft: a message in the box, or one on its way. */
         has(threadId) {
-            return threadId in read();
+            return isDraft(draftIn(read(), threadId));
         },
 
         /**
          * The user typed, drew or deleted: the message box now reads `text`, and `marks` are the
-         * circles no saved turn uses.
+         * circles drawn for this draft. Those the message does not contain are not kept.
          */
         write(threadId, { text, marks }) {
             change(threadId, ({ sending }) => ({ sending, text, marks }));
@@ -87,15 +96,17 @@ export function createDrafts(storage) {
 
         /**
          * The user sent the message in the box: it is on its way, and the box is empty.
-         * @returns {{ message: string, marks: Circle[] } | null} what to send, with the circles the
-         *   message uses, or null if there is no message or one is on its way already
+         * @returns {{ message: string, marks: Circle[] } | null} what to send, without the spaces
+         *   at its ends and with the circles it uses, or null if there is no message or one is on
+         *   its way already
          */
         send(threadId) {
             const { sending, text, marks } = draftIn(read(), threadId);
-            if (sending || !text) return null;
-            change(threadId, () => ({ sending: text, text: '', marks }));
-            awaited.set(threadId, text);
-            return { message: text, marks: usedBy(text, marks) };
+            const message = text.trim();
+            if (sending || !message) return null;
+            change(threadId, () => ({ sending: message, text: '', marks }));
+            awaited.set(threadId, message);
+            return { message, marks: usedBy(message, marks) };
         },
 
         /** The server saved the message on its way as a turn: it leaves the draft, with its circles. */

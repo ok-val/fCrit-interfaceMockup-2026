@@ -52,3 +52,5 @@ An expanded Thread works as the panel does now: highlighting keeps a phrase, hov
 - **The canvas grid** is larger (3000 px) and centred across the screen, now that the Insight Canvas is the whole of it.
 
 What changed: `thread-panel.js` (the expanded Thread's place), `drafts.mjs` (tested in `npm test`), `bubbles.js` (collapsed only), `conversation.js`, `script-tutorial.js`. `timeline-window.js` is now `.mjs`, so `npm test` can import it.
+
+**2026-12-08 (agent):** The lines on unplaced circles, under **Marking** and **Drafts** and in the seventh criterion, are replaced by ticket 16: a new circle goes into the message at once, and none is kept outside a message.

@@ -30,7 +30,7 @@ Anchoring (ADR 0004): the same scenario on very different photos produces wordin
 
 More scenarios will be added as testing finds new failures.
 
-**Runner: `scripts/engine-scenarios.mjs`** (`npm run scenarios`), with the engine in `lib/engine.mjs` and the checks in `lib/turn-checks.mjs`. Photos: chair-0004 (wood and leather side chair), chair-0020 (folding tube armchair), poster-0001, painting-0001. Each scenario's circles and messages for each photo are in `test-images/engine-scenarios/scenarios.json` (local). Scenario 6 has no user marks: its new-mark check is left to the owner. The review page (`test-images/engine-scenarios/out/review.html`) puts each scenario's four photos side by side for the anchoring check.
+**Runner: `scripts/engine-scenarios.mjs`** (`npm run scenarios`), with the engine in `server/engine.mjs` and the checks in `scripts/lib/turn-checks.mjs`. Photos: chair-0004 (wood and leather side chair), chair-0020 (folding tube armchair), poster-0001, painting-0001. Each scenario's circles and messages for each photo are in `test-images/engine-scenarios/scenarios.json` (local). Scenario 6 has no user marks: its new-mark check is left to the owner. The review page (`test-images/engine-scenarios/out/review.html`) puts each scenario's four photos side by side for the anchoring check.
 
 How the checks work, and their limits:
 
@@ -71,17 +71,17 @@ How the checks work, and their limits:
 
 **Knowledge base size:** 7,799 tokens on the real tokenizer, above the "about 5k" first written in ADR 0001. The recall test ran at this size and passed (below).
 
-## Endpoints and saving (free, automatic: `lib/api.test.mjs`, `lib/db.test.mjs`)
+## Endpoints and saving (free, automatic: `server/api.test.mjs`, `server/db.test.mjs`)
 
-Both run in `npm test`, with no Supabase project and no model spend. The saving schema (`supabase/migrations/`) runs in PGlite (Postgres in WebAssembly), on a small stand-in for the parts of Supabase it relies on (`lib/testing/supabase-shim.sql`: the anon and authenticated roles, `auth.uid()` from the JWT claims, storage objects). Every call runs as one invited tester, so row-level security applies as it does behind Supabase. Not covered: Supabase's own HTTP layer, the thin transport in `lib/supabase.mjs`, and real tokens; `npm run dev:offline` exercises the transport in the browser (below).
+Both run in `npm test`, with no Supabase project and no model spend. The saving schema (`supabase/migrations/`) runs in PGlite (Postgres in WebAssembly), on a small stand-in for the parts of Supabase it relies on (`server/testing/supabase-shim.sql`: the anon and authenticated roles, `auth.uid()` from the JWT claims, storage objects). Every call runs as one invited tester, so row-level security applies as it does behind Supabase. Not covered: Supabase's own HTTP layer, the thin transport in `server/supabase.mjs`, and real tokens; `npm run dev:offline` exercises the transport in the browser (below).
 
-- **Database** (`lib/db.test.mjs`, ticket 06):
+- **Database** (`server/db.test.mjs`, ticket 06):
   - A tester cannot read another tester's Artefacts, images, Threads, turns, marks, Mark References, Insights or photos.
   - A tester cannot add turns or marks to another tester's Thread, through the save function or directly, cannot change a mark, cannot reference one, and cannot keep or remove an Insight there.
   - An anonymous visitor reads nothing and can call none of the functions.
   - A turn pointing at a mark that is not on its Artefact is refused, and nothing of it is saved.
   - Opening a Thread gives its turns in order, and every mark with who made it, in which Thread and turn.
-- **Endpoints** (`lib/api.test.mjs`, tickets 05 to 13), with a stand-in model and the test database:
+- **Endpoints** (`server/api.test.mjs`, tickets 05 to 13), with a stand-in model and the test database:
   - Upload: a photo of any format comes back as a JPEG capped at 1024 px, saved as a new Artefact with an empty Thread; the Anatomy is never sent to the page. The stored Anatomy has continuity made two-way. A file that isn't an image is refused before the model is called. An Anatomy reply that isn't one comes back as a visible error, and nothing is saved.
   - An unsigned request (upload, open or turn) is refused, with no model call and nothing saved.
   - fCrit's new-mark boxes are saved as its circles, a little larger than the box, inline where it put them.
@@ -98,6 +98,15 @@ Both run in `npm test`, with no Supabase project and no model spend. The saving 
   - Timeline (12): each turn says when it was said, in the opened Thread and the Artefact's others. Everything else about the Timeline happens in the page.
   - Anatomy disagreements (13): the tester's reading of a reads-as or open piece, or of a join with one, replaces fCrit's in every Thread, the newest winning, with fCrit's original still stored. A plain piece, or a join of two, is a dispute until fCrit accepts the same claim in a later message with the tester's own circle; coming back to fCrit's reading ends it. Joins stay two-way. The tester's own name sits beside the conventional one, and another piece's name isn't taken as theirs. None of it reaches the page, and a reply that breaks the turn contract saves none of it.
 
+The page's own rules that need no browser also run in `npm test`: each Thread's draft (`drafts.test.mjs`, ticket 14) and the Timeline's windows (`timeline-window.test.mjs`, ticket 15: today only, the last two sittings, what adding does, a Thread started in the window).
+
+The rules about a turn's text live once in JS, in `shared/turn-text.mjs`, used by the page, the endpoints, the engine and the scenario checks: which marks a text points at, the text cut into words and marks, typed braces made safe, marks renamed, and whether a highlighted span can be kept as an Insight and with what phrase. The database repeats them as the last guard (`save_turn`, `keep_insight`, `span_words`). One table of cases, `shared/turn-text.cases.mjs`, runs against both (2026-12-07):
+
+- `shared/turn-text.test.mjs` runs it against the module.
+- `server/turn-text.db.test.mjs` runs the same rows against the SQL in PGlite.
+- The table covers a trimmed span, a mark inside a span, the four refusals in the database's own words, a phrase beside a kept one, accents and emoji, tabs and line breaks, and a non-breaking space (kept as a letter, as the database does; see `open-questions.md`).
+- Not covered: turning a highlight on the page into character positions, which Val checks in the browser.
+
 The interface is checked by Val in the browser:
 
 - `npm run dev:offline` runs the whole page with no Supabase project and the free stand-in model. A local Supabase stand-in (`scripts/stand-in-supabase.mjs`) runs the real migrations in PGlite. Sign in as ann@example.com or ben@example.com with the code 123456; any other email is refused as uninvited. Nothing is kept after it stops.
@@ -105,15 +114,19 @@ The interface is checked by Val in the browser:
 - The Artefact list across the top of the Insight Canvas holds placeholder tiles, most recently used first, labelled with the day each was last used, with the open one highlighted. Clicking a tile opens that Artefact; with an unsent message, or while fCrit is answering, it says why it waits instead. The toggle collapses the list to its button.
 - Highlighting a phrase in a turn keeps it at once, coloured by who wrote it, and it is there after a reload. Clicking it offers to remove it.
 - Hovering a turn or an Insight lights up every circle of the turn, both those it made and those it references, and draws one Pointer to each; at rest there are none. Hovering one inline circle makes that one stand out.
-- Each Thread is a bubble on the Insight Canvas: its Insights when collapsed, its turns when expanded, with Pointers on hover in both. A dragged bubble is where it was left after a reload. "New Thread" starts another, and "Continue" opens one in the conversation.
-- The Timeline along the bottom of the Insight Canvas has a bar for each day with activity. Clicking a month, dragging across a stretch or dragging an edge narrows the Insight Canvas to what was made or returned to then. "Show everything", sending, keeping an Insight or starting a Thread returns to everything. It needs an Artefact used on several days.
+- The Insight Canvas fills the screen, with the logo and tutorial button at its top-left. Each Thread is a bubble on it, listing its Insights, with Pointers on hover. A dragged bubble is where it was left after a reload. "New Thread" starts another, expanded.
+- Threads live in their bubbles (14). "Expand" shows a Thread's whole conversation and a message box at the right edge, from below the top controls to just above the Timeline, with a dashed outline where its bubble rests. It stays put while the canvas pans, can be dragged by its title bar, and the next Thread expanded appears in the same place. "Collapse", a press on the canvas, and expanding another Thread each send it back; panning, circling and dragging a circle don't. A message sent from it gets fCrit's reply there, also if it was collapsed and expanded again meanwhile. Keeping a phrase, Pointers on hover and dragging a sent circle into the message work in it.
+- Coming back shows every Thread collapsed, with "last talked in" on the right one. A new Artefact starts with its Thread expanded.
+- The brush is in the expanded Thread's message box only. A draft (the message, its circles, and a circle drawn and not yet dragged in) leaves the photo on collapse and returns on expanding that Thread, also after a reload; its bubble says "unsent message" meanwhile, and another Thread has its own draft or none. "Sign out" clears the drafts (`fcrit:drafts` in the browser's local storage). A circle drawn and never dragged into a sent message is not in the request to `/api/turn`.
+- The Timeline along the bottom of the Insight Canvas has a bar for each day with activity. Clicking a month, dragging across a stretch or dragging an edge narrows the Insight Canvas to what was made or returned to then. It needs an Artefact used on several days.
+- The Timeline folds to a thin bar and opens again with the same window (15). The bar names the window in both states ("Everything", "Today only", "Last 2 sittings", or a range) and carries "Today only" and "Show everything". "Today only" with nothing done today shows the bare Artefact; a Thread started then is shown, and a turn sent in it stays in view. In a window that ends before today, sending, keeping an Insight or starting a Thread returns to everything. Coming back to an Artefact with three or more sittings starts folded on "Last 2 sittings", and a turn sent then stays in view; with one or two sittings it shows everything.
 - With the stand-in model, a message containing "bad tag" or "bad json" shows the error.
 
 ## Recall test (ADR 0001) (done: `scripts/recall-test.mjs`)
 
 Whether the model uses entries from anywhere in the knowledge base, not just its start and end, when the whole of it is in the prompt.
 
-**Runner: `scripts/recall-test.mjs`** (`npm run recall`), logic in `lib/recall.mjs` (tested in `npm test`), probes in `scripts/recall-probes.json`, results in `docs/recall-test/` (`summary.md`, `results.json`). `--count` and `--estimate` are free.
+**Runner: `scripts/recall-test.mjs`** (`npm run recall`), logic in `scripts/lib/recall.mjs` (tested in `npm test`), probes in `scripts/recall-probes.json`, results in `docs/recall-test/` (`summary.md`, `results.json`). `--count` and `--estimate` are free.
 
 - Probes: one per entry (90). Each is a designer's description of something seen in a form, without the entry's term or its Plain/Expert wordings. The model replies with the term of the entry that names it, and a hit is an exact match of the term, ignoring case, bold and a trailing full stop. The owner read the probes before the run.
 - In-prompt: the whole knowledge base in three orders, with the thirds rotated (A = 1,2,3; B = 2,3,1; C = 3,1,2). Every entry sits once at the start, once in the middle and once at the end. Every probe runs against every order (270 calls), and each order is one cached prefix. Headings and section notes are dropped, so every order reads alike.
@@ -124,7 +137,7 @@ Whether the model uses entries from anywhere in the knowledge base, not just its
 
 ## Canvas Snapshot rendering (done: `scripts/snapshot-check.mjs`)
 
-Can the model read the tags and circles? On four photos (chair-0004, chair-0010, chair-0001 (small), poster-0001), 27 hand-placed circles were drawn by `lib/snapshot.mjs`. For each tag, the model was asked to pick the piece from that photo's piece names. It got no boxes and no clean photo, so this is harder than the engine's setup.
+Can the model read the tags and circles? On four photos (chair-0004, chair-0010, chair-0001 (small), poster-0001), 27 hand-placed circles were drawn by `server/snapshot.mjs`. For each tag, the model was asked to pick the piece from that photo's piece names. It got no boxes and no clean photo, so this is harder than the engine's setup.
 
 **Result (2026-12-01): 26 of 27 tags read right** (7/7, 7/7, 5/6, 7/7), about $0.057.
 

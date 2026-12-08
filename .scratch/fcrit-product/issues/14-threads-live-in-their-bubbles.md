@@ -54,3 +54,5 @@ An expanded Thread works as the panel does now: highlighting keeps a phrase, hov
 What changed: `thread-panel.js` (the expanded Thread's place), `drafts.mjs` (tested in `npm test`), `bubbles.js` (collapsed only), `conversation.js`, `script-tutorial.js`. `timeline-window.js` is now `.mjs`, so `npm test` can import it.
 
 **2026-12-08 (agent):** The lines on unplaced circles, under **Marking** and **Drafts** and in the seventh criterion, are replaced by ticket 16: a new circle goes into the message at once, and none is kept outside a message.
+
+**2026-12-08 (agent):** The line under **What moves**, on the logo, the tutorial button, the controls and the status line at the top-left, is replaced by ticket 17: each control moves to the home of what it acts on, and the status line becomes three places. The "Collapse" button becomes an icon there. Ticket 19 replaces "highlighting keeps a phrase".

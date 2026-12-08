@@ -12,6 +12,18 @@ Questions to settle later. None blocks the work so far. When one is settled, rec
    - **Today:** they can't. With "line" kept, highlighting "continuous curvilinear line" in the same turn is refused until "line" is removed, which loses when "line" was kept. That strains "a newer wording sits beside an older one".
    - **Alternative:** allow it, which means drawing nested highlights.
 
+3. **How should an Insight read when its phrase runs across a circle?** (raised 2026-12-08, by Val while using the highlight)
+   - **Today:** the highlight skips the ◯ in the turn, and the phrase listed in the collapsed Thread's bubble comes out hard to read, because the words on either side of the circle run together.
+   - **Options:** (a) show the ◯ in the bubble's phrase too, at its place, so the phrase reads as it does in the turn; (b) leave the ◯ out but make the phrase read cleanly without it (a gap or a mark of omission). Val leans toward the phrase mirroring the turn, and does not require the circle itself to be repeated.
+
+## From the button placement pass (grilling, 2026-12-08)
+
+1. **Does a highlighter that stays on cause Insights kept by accident?** (raised 2026-12-08)
+   - **Decided for now:** the highlighter tool stays armed until it is pressed again, so a designer can keep several phrases in a row. This is Val's hunch about what is intuitive.
+   - **The risk:** a designer who forgets it is on selects text to copy it and keeps an Insight. The brush, by contrast, disarms after one circle.
+   - **To test:** watch for accidental Insights in user sessions.
+   - **Alternative:** disarm after one Insight, as the brush does.
+
 ## From the turn-text module (architecture review, candidate 2)
 
 1. **Should a non-breaking space in a turn count as white space in an Insight's phrase?** (raised 2026-12-07)

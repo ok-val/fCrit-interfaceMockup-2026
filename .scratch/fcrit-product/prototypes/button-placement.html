@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<!--
+PROTOTYPE, throwaway. Not production code. Nothing is saved; reload starts over.
+
+Question: with every control moved to the home of the thing it acts on (grilling of 2026-12-08),
+how should the bottom toolbar behave and how prominent should New Thread be?
+
+Three variants, switchable with ?variant=A|B|C, the dark bar at the TOP, or the arrow keys:
+  A  Fixed pill: toolbar absent on a first visit, centred on the stage, never moves. New Thread is a filled pill.
+  B  Tray that follows the space: toolbar greyed on a first visit, centres itself in the space left
+     free by the rail and the Thread. New Thread sits in a tray with empty slots for later tools.
+  C  Round add button: toolbar absent on a first visit, centred on the stage, and the Thread always
+     stops above it. New Thread is one large round button.
+
+Same in all three (settled): Artefact rail on the left with Upload pinned above a scrolling,
+folding list; tutorial and account menu top-right; the Thread on the right with brush, highlighter
+and Send in a strip inside the message box; matched Expand and Collapse icons; each message beside
+the control that caused it; the Timeline unchanged at the bottom.
+
+The dark bar also sets the state (first visit, Artefact open, Thread expanded), since the
+variants differ most between states. Open the file by double-clicking it. The data is made up.
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>PROTOTYPE: Button placement | fCrit</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" />
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; }
+:root {
+    --border-color: #bbb8b6;
+    --btn-hover-color: #ededed;
+    --border-radius: 6px;
+    --root-bg-color: #EBE7DF;
+    --thread-bg: #F5F4F0;
+    --ink: #2b2927;
+    --dark: #4a4642;
+    --mark-user: #e0306f;
+    --mark-fcrit: #0f7f86;
+    --rail-w: 150px;
+    --panel-w: 340px;
+    font-size: 12px;
+    font-family: 'Inter', Helvetica, sans-serif;
+    line-height: 1.5;
+}
+body { overflow: hidden; background: var(--root-bg-color); color: var(--ink); height: 100vh; display: flex; flex-direction: column; padding: 6px; gap: 4px; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.material-symbols-outlined { font-size: 20px; color: inherit; }
+[hidden] { display: none !important; }
+
+/* ---------- prototype chrome (not part of the design) ---------- */
+#proto { position: fixed; top: 8px; left: 50%; translate: -50% 0; z-index: 100; display: flex; align-items: center; gap: 10px;
+    background: #111; color: #fff; border-radius: 999px; padding: 5px 12px; box-shadow: 0 4px 14px rgba(0,0,0,.35); font-size: 11px; white-space: nowrap; }
+#proto button { color: #fff; padding: 2px 7px; border-radius: 999px; }
+#proto button:hover { background: #333; }
+#proto button[aria-pressed="true"] { background: #fff; color: #111; }
+#proto .sep { width: 1px; height: 16px; background: #555; }
+#proto b { font-weight: 600; }
+#proto-note { position: fixed; top: 42px; left: 50%; translate: -50% 0; z-index: 100; background: #111; color: #ddd; font-size: 11px;
+    padding: 4px 12px; border-radius: 8px; max-width: 620px; text-align: center; opacity: .92; }
+
+/* ---------- stage ---------- */
+.stage { position: relative; flex: 1; min-height: 0; border: 1px solid var(--border-color); border-radius: var(--border-radius); overflow: hidden;
+    background-image: radial-gradient(#cfc9be 1px, transparent 1px); background-size: 22px 22px; }
+.artefact { position: absolute; top: 48%; left: 40%; translate: -50% -50%; }
+.artefact img { display: block; height: min(44vh, 350px); border-radius: 4px; user-select: none; }
+.artefact svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.artefact circle { fill: none; stroke: var(--mark-user); stroke-width: 3; opacity: .85; }
+.artefact circle.fcrit { stroke: var(--mark-fcrit); stroke-dasharray: 6 4; }
+body.armed-brush .artefact { cursor: crosshair; }
+
+.card { background: var(--thread-bg); border: 1px solid var(--border-color); border-radius: var(--border-radius); }
+
+/* ---------- left rail: logo, Upload (pinned), the Artefact list (scrolls and folds) ---------- */
+.rail { position: absolute; top: 12px; left: 12px; bottom: 12px; width: var(--rail-w); display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+.rail > * { pointer-events: auto; }
+.logo { padding: 6px 10px; color: grey; }
+.logo h1 { font-size: 18px; font-weight: 600; line-height: 1.1; color: var(--ink); }
+.logo p { font-size: 9px; }
+.upload { display: flex; align-items: center; justify-content: center; gap: 6px; height: 40px; border-radius: var(--border-radius);
+    background: #fff; border: 1.5px solid var(--dark); font-weight: 600; }
+.upload:hover { background: var(--btn-hover-color); }
+.home-status { font-size: 11px; color: #5d5852; min-height: 0; }
+.home-status:empty { display: none; }
+.home-status.is-error { color: #a3261d; }
+.list-toggle { display: flex; align-items: center; gap: 2px; color: #5d5852; font-weight: 500; align-self: flex-start; padding: 0 4px 0 0; border-radius: 4px; }
+.list-toggle:hover { color: var(--ink); }
+.list-toggle[aria-expanded="false"] .material-symbols-outlined { rotate: -90deg; }
+.tiles { list-style: none; padding: 0 4px 0 0; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; min-height: 0; }
+.tile { width: 100%; height: 86px; border: 1px solid var(--border-color); border-radius: var(--border-radius); overflow: hidden; background: #fff; display: block; }
+.tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tile:hover { border-color: var(--dark); }
+.tile[aria-current="true"] { outline: 2px solid var(--dark); outline-offset: -2px; }
+
+/* ---------- top-right: tutorial and account ---------- */
+.corner { position: absolute; top: 12px; right: 12px; display: flex; gap: 4px; }
+.quiet { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; color: #6a655f; }
+.quiet:hover { background: var(--btn-hover-color); color: var(--ink); }
+.menu { position: absolute; top: 46px; right: 12px; padding: 6px; min-width: 190px; z-index: 20; box-shadow: 0 6px 18px rgba(0,0,0,.14); }
+.menu p { padding: 4px 8px; color: grey; font-size: 11px; }
+.menu button { display: block; width: 100%; text-align: left; padding: 5px 8px; border-radius: 4px; }
+.menu button:hover { background: var(--btn-hover-color); }
+
+/* ---------- bubbles ---------- */
+.bubble { position: absolute; left: calc(100% + 16px); width: 210px; padding: 6px 8px 8px; box-shadow: 0 2px 6px rgba(0,0,0,.06); }
+.bubble.is-expanded { background: none; border-style: dashed; box-shadow: none; }
+.bubble.is-expanded > * { visibility: hidden; }
+.bubble-head { display: flex; align-items: center; justify-content: space-between; cursor: pointer; font-weight: 600; margin-bottom: 4px; }
+.bubble-head .quiet { width: 22px; height: 22px; border-radius: 4px; }
+.bubble-head .material-symbols-outlined { font-size: 15px; }
+.bubble ul { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
+.insight { background: #ffd9e6; border-radius: 3px; padding: 0 3px; }
+.insight.fcrit { background: #cdeef0; }
+
+/* ---------- the expanded Thread ---------- */
+.thread { position: absolute; top: 52px; right: 12px; bottom: 12px; width: var(--panel-w); display: flex; flex-direction: column; box-shadow: 0 6px 20px rgba(0,0,0,.1); }
+.thread-bar { display: flex; align-items: center; justify-content: space-between; padding: 6px 6px 6px 12px; border-bottom: 1px solid var(--border-color); font-weight: 600; }
+.thread-bar .quiet { width: 24px; height: 24px; border-radius: 4px; }
+.thread-bar .material-symbols-outlined { font-size: 16px; }
+#turns { list-style: none; padding: 10px 12px; flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+#turns li { padding: 6px 10px; border-radius: var(--border-radius); max-width: 92%; }
+#turns .user { align-self: flex-end; background: #fff; border: 1px solid var(--border-color); }
+#turns .ai { align-self: flex-start; background: #e9e6df; }
+#turns .empty { align-self: center; color: grey; background: none; }
+.inline-mark { color: var(--mark-user); font-weight: 700; user-select: none; }
+.inline-mark.fcrit { color: var(--mark-fcrit); }
+body.armed-highlighter #turns { cursor: text; background: repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(255, 200, 60, .08) 3px, rgba(255, 200, 60, .08) 6px); }
+#thread-status { padding: 0 14px 4px; }
+
+.box { margin: 0 12px 12px; background: #fff; border: 1px solid var(--border-color); border-radius: var(--border-radius); }
+.box:focus-within { outline: 2px solid #6a655f; outline-offset: -1px; }
+#message { min-height: 58px; max-height: 140px; overflow-y: auto; padding: 10px 12px 4px; outline: none; white-space: pre-wrap; }
+#message:empty::before { content: attr(data-placeholder); color: #9b9b9b; }
+.strip { display: flex; align-items: center; gap: 6px; padding: 6px; }
+.tool { position: relative; width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid var(--border-color); border-radius: var(--border-radius); background: #fff; color: #5d5852; }
+.tool:hover { background: var(--btn-hover-color); }
+.tool[aria-pressed="true"] { background: var(--dark); border-color: var(--dark); color: #fff; }
+.tool.send { margin-left: auto; background: var(--dark); border-color: var(--dark); color: #fff; }
+.tool.send:disabled { background: #d8d4cd; border-color: #d8d4cd; cursor: default; }
+[data-tip]:hover::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 6px); left: 50%; translate: -50% 0; background: #222; color: #fff;
+    font-size: 10px; font-weight: 400; padding: 2px 6px; border-radius: 4px; white-space: nowrap; pointer-events: none; z-index: 30; }
+.corner [data-tip]:hover::after { bottom: auto; top: calc(100% + 6px); left: auto; right: 0; translate: 0 0; }
+.corner .quiet, .bubble-head .quiet, .thread-bar .quiet { position: relative; }
+
+#keep { position: fixed; z-index: 40; background: #222; color: #fff; padding: 4px 10px; border-radius: 6px; font-size: 11px; box-shadow: 0 4px 12px rgba(0,0,0,.25); }
+
+/* ---------- the bottom toolbar ---------- */
+.toolbar-home { position: absolute; bottom: 12px; left: 50%; translate: -50% 0; display: flex; flex-direction: column; align-items: center; gap: 6px; transition: left .2s; }
+.toolbar { display: flex; align-items: center; gap: 6px; }
+.new-thread { position: relative; display: flex; align-items: center; gap: 8px; font-weight: 600; }
+
+/* A: a filled pill in a small tray */
+[data-variant="A"] .toolbar { padding: 6px; background: var(--thread-bg); border: 1px solid var(--border-color); border-radius: 999px; box-shadow: 0 4px 14px rgba(0,0,0,.12); }
+[data-variant="A"] .new-thread { height: 44px; padding: 0 20px 0 16px; border-radius: 999px; background: var(--dark); color: #fff; font-size: 13px; }
+[data-variant="A"] .new-thread:hover { background: #2f2c29; }
+[data-variant="A"] .slot { display: none; }
+
+/* B: a tray with empty slots, centred in the free space */
+[data-variant="B"] .toolbar { padding: 6px; background: var(--thread-bg); border: 1px solid var(--border-color); border-radius: 10px; box-shadow: 0 4px 14px rgba(0,0,0,.12); }
+[data-variant="B"] .new-thread { width: 40px; height: 40px; justify-content: center; border-radius: 7px; background: #fff; border: 1.5px solid var(--dark); }
+[data-variant="B"] .new-thread span:last-child { display: none; } /* Val, 2026-12-08: the tray's button has no word */
+[data-variant="B"] .new-thread:hover { background: var(--btn-hover-color); }
+.slot { width: 40px; height: 40px; border: 1px dashed var(--border-color); border-radius: 7px; }
+[data-variant="B"] .toolbar-home { left: calc((var(--rail-w) + 24px + 100%) / 2); }
+[data-variant="B"][data-state="thread"] .toolbar-home { left: calc((var(--rail-w) + 24px + 100% - var(--panel-w) - 24px) / 2); }
+[data-variant="B"][data-state="first"] .new-thread { opacity: .4; cursor: default; }
+
+/* C: one large round button, and the Thread always stops above it */
+[data-variant="C"] .new-thread { width: 54px; height: 54px; justify-content: center; border-radius: 50%; background: var(--dark); color: #fff; box-shadow: 0 5px 16px rgba(0,0,0,.25); }
+[data-variant="C"] .new-thread:hover { background: #2f2c29; }
+[data-variant="C"] .new-thread .material-symbols-outlined { font-size: 26px; }
+[data-variant="C"] .new-thread span:last-child, [data-variant="C"] .slot { display: none; }
+[data-variant="C"] .thread { bottom: 78px; }
+
+/* A and C: no toolbar until an Artefact is open */
+[data-variant="A"][data-state="first"] .toolbar-home, [data-variant="C"][data-state="first"] .toolbar-home { display: none; }
+/* A: on a narrow window the Thread sits above the toolbar's height */
+@media (max-width: 1100px) { [data-variant="A"] .thread { bottom: 78px; } }
+
+/* ---------- states ---------- */
+[data-state="first"] .artefact, [data-state="first"] .list-toggle, [data-state="first"] .tiles, [data-state="first"] #timeline { display: none; }
+body:not([data-state="thread"]) .thread { display: none; }
+
+/* ---------- Timeline ---------- */
+#timeline { padding: 5px 10px 8px; }
+.tl-head { display: flex; align-items: center; gap: 10px; }
+.tl-head .label { color: #5d5852; flex: 1; }
+.small { padding: 1px 8px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 11px; color: #5d5852; }
+.small:hover { background: var(--btn-hover-color); }
+.tl-strip { position: relative; height: 44px; margin-top: 5px; background: #fff; border: 1px solid var(--border-color); border-radius: 4px; display: flex; align-items: flex-end; gap: 3px; padding: 0 8px 4px; }
+.tl-strip i { width: 10px; background: #cbc6bd; border-radius: 2px 2px 0 0; }
+.tl-strip i.in { background: var(--dark); }
+.tl-strip .gap { width: 26px; background: none; border-left: 1px dashed var(--border-color); height: 100%; }
+</style>
+</head>
+<body data-variant="A" data-state="open">
+
+<div id="proto">
+    <b>PROTOTYPE</b>
+    <button id="prev" aria-label="Previous variant">←</button>
+    <span id="variant-label"></span>
+    <button id="next" aria-label="Next variant">→</button>
+    <span class="sep"></span>
+    <span>State:</span>
+    <button data-set-state="first">First visit</button>
+    <button data-set-state="open">Artefact open</button>
+    <button data-set-state="thread">Thread expanded</button>
+</div>
+<div id="proto-note"></div>
+
+<div class="stage" id="stage">
+    <div class="artefact" id="artefact">
+        <img src="furnitureImage.jpg" alt="The Artefact" draggable="false">
+        <svg id="marks" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
+        <div class="bubble card" style="top: 0" data-thread="1">
+            <div class="bubble-head"><span>Thread 1</span><button class="quiet" data-tip="Expand"><span class="material-symbols-outlined">open_in_full</span></button></div>
+            <ul id="bubble-insights"><li><span class="insight">noodle-y</span></li><li><span class="insight fcrit">continuous curvilinear line</span></li></ul>
+        </div>
+        <div class="bubble card" style="top: 96px" data-thread="2">
+            <div class="bubble-head"><span>Thread 2</span><button class="quiet" data-tip="Expand"><span class="material-symbols-outlined">open_in_full</span></button></div>
+            <ul><li><span class="insight">held breath under the seat</span></li></ul>
+        </div>
+    </div>
+
+    <div class="rail">
+        <div class="logo card"><h1>fCrit</h1><p>Reflective dialogue on form</p></div>
+        <button class="upload" id="upload"><span class="material-symbols-outlined">add_photo_alternate</span><span>Upload a photo</span></button>
+        <p class="home-status" id="rail-status"></p>
+        <button class="list-toggle" id="list-toggle" aria-expanded="true"><span class="material-symbols-outlined">expand_more</span><span>Your Artefacts</span></button>
+        <ol class="tiles" id="tiles"></ol>
+    </div>
+
+    <div class="corner">
+        <button class="quiet" data-tip="Open tutorial"><span class="material-symbols-outlined">question_mark</span></button>
+        <button class="quiet" id="account" data-tip="Account"><span class="material-symbols-outlined">account_circle</span></button>
+    </div>
+    <div class="menu card" id="account-menu" hidden>
+        <p>designer@example.com</p>
+        <button>Sign out</button>
+    </div>
+
+    <section class="thread card" id="thread">
+        <div class="thread-bar"><span id="thread-title">Thread 1</span><button class="quiet" id="collapse" data-tip="Collapse"><span class="material-symbols-outlined">close_fullscreen</span></button></div>
+        <ol id="turns"></ol>
+        <p class="home-status" id="thread-status"></p>
+        <div class="box">
+            <div id="message" contenteditable="true" data-placeholder="What can you see? Circle a place with the brush, and the circle goes in here."></div>
+            <div class="strip">
+                <button class="tool" id="brush" aria-pressed="false" data-tip="Circle a place on the Artefact"><span class="material-symbols-outlined">brush</span></button>
+                <button class="tool" id="highlighter" aria-pressed="false" data-tip="Keep phrases as Insights"><span class="material-symbols-outlined">ink_highlighter</span></button>
+                <button class="tool send" id="send" data-tip="Send (Enter)" disabled><span class="material-symbols-outlined">arrow_upward</span></button>
+            </div>
+        </div>
+    </section>
+
+    <div class="toolbar-home">
+        <p class="home-status" id="toolbar-status"></p>
+        <div class="toolbar">
+            <button class="new-thread" id="new-thread" data-tip="Start a new Thread"><span class="material-symbols-outlined">add_comment</span><span>New Thread</span></button>
+            <span class="slot"></span><span class="slot"></span>
+        </div>
+    </div>
+</div>
+
+<section class="card" id="timeline">
+    <div class="tl-head">
+        <button class="list-toggle" id="tl-fold" aria-expanded="true"><span class="material-symbols-outlined">expand_more</span><span>Timeline</span></button>
+        <span class="label">Showing 2 Dec to today</span>
+        <button class="small">Today only</button>
+        <button class="small">Everything</button>
+    </div>
+    <div class="tl-strip" id="tl-strip">
+        <i style="height:30%"></i><i style="height:55%"></i><span class="gap"></span><i style="height:20%"></i><span class="gap"></span>
+        <i class="in" style="height:70%"></i><i class="in" style="height:40%"></i>
+    </div>
+</section>
+
+<button id="keep" hidden>Keep as Insight</button>
+
+<script>
+const VARIANTS = {
+    A: ['Fixed pill', 'No toolbar on a first visit. Centred on the stage and never moves. New Thread is a filled pill.'],
+    B: ['Tray that follows the space', 'Toolbar greyed on a first visit. It centres in the space the rail and the Thread leave free, so it shifts when a Thread expands. Empty slots stand for later tools.'],
+    C: ['Round add button', 'No toolbar on a first visit. Centred on the stage, and the Thread always stops above it. New Thread is one large round button.'],
+};
+const keys = Object.keys(VARIANTS);
+const $ = (id) => document.getElementById(id);
+const body = document.body;
+const params = new URLSearchParams(location.search);
+
+function setVariant(v) {
+    body.dataset.variant = v;
+    $('variant-label').textContent = `${v} (${VARIANTS[v][0]})`;
+    $('proto-note').textContent = VARIANTS[v][1];
+    params.set('variant', v);
+    history.replaceState(null, '', `?${params}`);
+}
+function setState(s) {
+    body.dataset.state = s;
+    for (const b of document.querySelectorAll('[data-set-state]')) b.setAttribute('aria-pressed', String(b.dataset.setState === s));
+    document.querySelector('[data-thread="1"]').classList.toggle('is-expanded', s === 'thread' && $('thread-title').textContent === 'Thread 1');
+    document.querySelector('[data-thread="2"]').classList.toggle('is-expanded', s === 'thread' && $('thread-title').textContent === 'Thread 2');
+    if (s !== 'thread') arm(null);
+    $('rail-status').textContent = s === 'first' ? 'Upload a photo of an Artefact to start.' : '';
+    params.set('state', s);
+    history.replaceState(null, '', `?${params}`);
+}
+const step = (d) => setVariant(keys[(keys.indexOf(body.dataset.variant) + d + keys.length) % keys.length]);
+$('prev').onclick = () => step(-1);
+$('next').onclick = () => step(1);
+document.addEventListener('keydown', (e) => {
+    if (e.target.closest('input, textarea, [contenteditable]')) return;
+    if (e.key === 'ArrowLeft') step(-1);
+    if (e.key === 'ArrowRight') step(1);
+});
+for (const b of document.querySelectorAll('[data-set-state]')) b.onclick = () => setState(b.dataset.setState);
+
+// A message appears in the home of the control that caused it, and fades unless it is an error.
+function say(home, text, isError = false) {
+    const el = $(home);
+    el.textContent = text;
+    el.classList.toggle('is-error', isError);
+    clearTimeout(el.timer);
+    if (text && !isError) el.timer = setTimeout(() => (el.textContent = ''), 4000);
+}
+
+// ---------- rail ----------
+const tiles = $('tiles');
+function addTile(current) {
+    const li = document.createElement('li');
+    const hue = Math.round(Math.random() * 360);
+    li.innerHTML = `<button class="tile" ${current ? 'aria-current="true"' : ''}><img src="furnitureImage.jpg" style="filter:hue-rotate(${hue}deg) saturate(.7)" alt="An Artefact"></button>`;
+    tiles.prepend(li);
+}
+for (let i = 0; i < 9; i++) addTile(false);
+tiles.querySelector('.tile').setAttribute('aria-current', 'true');
+tiles.querySelector('img').style.filter = '';
+$('upload').onclick = () => {
+    if (body.dataset.state === 'first') setState('open');
+    else { tiles.querySelector('[aria-current]')?.removeAttribute('aria-current'); addTile(true); }
+    say('rail-status', 'Uploaded. (Pretend.)');
+};
+$('list-toggle').onclick = (e) => {
+    const open = tiles.hidden;
+    tiles.hidden = !open;
+    e.currentTarget.setAttribute('aria-expanded', String(open));
+};
+$('tl-fold').onclick = (e) => {
+    const open = $('tl-strip').hidden;
+    $('tl-strip').hidden = !open;
+    e.currentTarget.setAttribute('aria-expanded', String(open));
+};
+$('account').onclick = (e) => { e.stopPropagation(); $('account-menu').hidden = !$('account-menu').hidden; };
+document.addEventListener('click', () => ($('account-menu').hidden = true));
+
+// ---------- Threads ----------
+const THREADS = {
+    'Thread 1': `<li class="user">The arm <span class="inline-mark">◯</span> feels kind of noodle-y to me.</li>
+        <li class="ai">What in the arm <span class="inline-mark">◯</span> makes it read as noodle-y? One way designers name that is a continuous curvilinear line.</li>
+        <li class="user">It never stops, it just runs down into the leg <span class="inline-mark">◯</span> without a joint.</li>
+        <li class="ai">Does that unbroken run carry on anywhere else, say where the back meets the seat <span class="inline-mark fcrit">◯</span>?</li>`,
+    'Thread 2': `<li class="user">There's a gap under here <span class="inline-mark">◯</span>, like a held breath under the seat.</li>
+        <li class="ai">What about that space <span class="inline-mark">◯</span> makes it feel held?</li>`,
+};
+function expand(title) {
+    $('thread-title').textContent = title;
+    $('turns').innerHTML = THREADS[title] ?? '<li class="empty">This Thread is empty: start here.</li>';
+    $('message').textContent = '';
+    $('send').disabled = true;
+    say('thread-status', '');
+    setState('thread');
+}
+for (const head of document.querySelectorAll('.bubble-head')) head.onclick = (e) => { e.stopPropagation(); expand(head.firstChild.textContent); };
+$('collapse').onclick = () => setState('open');
+$('stage').addEventListener('click', (e) => { if (e.target === $('stage') && body.dataset.state === 'thread') setState('open'); });
+let made = 2;
+$('new-thread').onclick = () => {
+    if (body.dataset.state === 'first') return say('toolbar-status', 'Upload a photo first: a Thread belongs to an Artefact.', true);
+    say('toolbar-status', '');
+    expand(`Thread ${++made}`);
+};
+
+// ---------- the Thread's tools: one armed at a time ----------
+let armed = null;
+function arm(tool) {
+    armed = tool;
+    $('brush').setAttribute('aria-pressed', String(tool === 'brush'));
+    $('highlighter').setAttribute('aria-pressed', String(tool === 'highlighter'));
+    body.classList.toggle('armed-brush', tool === 'brush');
+    body.classList.toggle('armed-highlighter', tool === 'highlighter');
+}
+$('brush').onclick = () => arm(armed === 'brush' ? null : 'brush');
+$('highlighter').onclick = () => arm(armed === 'highlighter' ? null : 'highlighter');
+
+const SVG = 'http://www.w3.org/2000/svg';
+function circle(cx, cy, cls) {
+    const c = document.createElementNS(SVG, 'ellipse');
+    const box = $('marks').getBoundingClientRect();
+    c.setAttribute('cx', cx); c.setAttribute('cy', cy);
+    c.setAttribute('rx', 9 * box.height / box.width); c.setAttribute('ry', 9);
+    c.setAttribute('fill', 'none'); c.setAttribute('stroke', cls === 'fcrit' ? 'var(--mark-fcrit)' : 'var(--mark-user)');
+    c.setAttribute('stroke-width', 3); c.setAttribute('vector-effect', 'non-scaling-stroke');
+    $('marks').appendChild(c);
+}
+addEventListener('load', () => { circle(30, 40); circle(38, 72); circle(62, 55, 'fcrit'); });
+$('artefact').addEventListener('click', (e) => {
+    if (armed !== 'brush' || e.target.closest('.bubble')) return;
+    const box = $('marks').getBoundingClientRect();
+    circle((e.clientX - box.left) / box.width * 100, (e.clientY - box.top) / box.height * 100);
+    $('message').insertAdjacentHTML('beforeend', '<span class="inline-mark" contenteditable="false">◯</span> ');
+    $('send').disabled = false;
+    arm(null); // the brush is one-use
+    say('thread-status', 'The circle is in your message. Delete it there to remove it.');
+});
+$('message').addEventListener('input', () => ($('send').disabled = !$('message').textContent.trim()));
+function send() {
+    if ($('send').disabled) return;
+    const li = document.createElement('li');
+    li.className = 'user';
+    li.innerHTML = $('message').innerHTML;
+    $('turns').querySelector('.empty')?.remove();
+    $('turns').appendChild(li);
+    $('message').textContent = '';
+    $('send').disabled = true;
+    say('thread-status', 'fCrit would reply here. (Prototype.)');
+    li.scrollIntoView();
+}
+$('send').onclick = send;
+$('message').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
+
+// ---------- keeping an Insight: at once with the highlighter armed, or from "Keep as Insight" ----------
+function keepSelection() {
+    const sel = getSelection();
+    $('keep').hidden = true;
+    if (sel.isCollapsed || !sel.rangeCount) return;
+    const range = sel.getRangeAt(0);
+    const span = document.createElement('span');
+    span.className = 'insight' + (range.startContainer.parentElement.closest('.ai') ? ' fcrit' : '');
+    try { range.surroundContents(span); } catch { say('thread-status', 'That phrase crosses a circle or two turns. (Prototype limit.)', true); sel.removeAllRanges(); return; }
+    sel.removeAllRanges();
+    say('thread-status', 'Kept as an Insight.');
+    if ($('thread-title').textContent === 'Thread 1') $('bubble-insights').insertAdjacentHTML('beforeend', `<li><span class="${span.className}">${span.textContent}</span></li>`);
+}
+document.addEventListener('mouseup', (e) => {
+    if (e.target === $('keep')) return;
+    setTimeout(() => {
+        const sel = getSelection();
+        const inTurns = sel.rangeCount && !sel.isCollapsed && $('turns').contains(sel.getRangeAt(0).commonAncestorContainer);
+        if (!inTurns) return ($('keep').hidden = true);
+        if (armed === 'highlighter') return keepSelection();
+        const r = sel.getRangeAt(0).getBoundingClientRect();
+        $('keep').hidden = false;
+        $('keep').style.left = `${r.left}px`;
+        $('keep').style.top = `${r.bottom + 6}px`;
+    });
+});
+$('keep').addEventListener('mousedown', (e) => e.preventDefault()); // keep the selection
+$('keep').onclick = keepSelection;
+
+setVariant(keys.includes(params.get('variant')) ? params.get('variant') : 'A');
+if (params.get('state') === 'thread') expand('Thread 1');
+else setState(params.get('state') === 'first' ? 'first' : 'open');
+</script>
+</body>
+</html>

@@ -32,3 +32,5 @@ What changed:
 - **Checked by the agent in Chrome with `dev:offline`:** highlighting in both authors' turns and across a circle, double-clicking a word, hovering, removing and reloading.
 
 **To do (Val):** paste the migration into the Supabase SQL Editor and run it once. Until then the page works, but highlighting says the phrase was not kept.
+
+**2026-12-08 (agent):** "Highlighting a phrase keeps it, with no separate step" is replaced by ticket 19: selecting words keeps nothing by itself, and a phrase is kept from "Keep as Insight" beside the selection or with the highlighter on.

@@ -39,7 +39,10 @@ const rail = document.querySelector('.rail');
 const uploadInput = document.getElementById('upload-input');
 const chatThread = document.getElementById('chat-thread');
 const chatInput = document.getElementById('chat-input');
+const messageBox = document.getElementById('message-box'); // the text (chatInput), and the strip of tools below it
+const messageStrip = document.getElementById('message-box--strip');
 const brush = document.getElementById('freehand-toggle');
+const sendButton = document.getElementById('send');
 const artefactList = document.getElementById('artefact-list');
 const listToggle = document.getElementById('artefact-list--toggle');
 const listTiles = document.getElementById('artefact-list--list');
@@ -61,7 +64,7 @@ const state = {
     marks: new Map(),
     insights: new Map(), // id -> { id, threadId, turn, start, end, phrase, author, keptAt }: a span of the turn's text
     timeWindow: null, // the Timeline's { start, end } days, or null to show everything
-    busy: false,
+    busy: false, // set with setBusy
 };
 
 const drafts = createDrafts(window.localStorage);
@@ -128,12 +131,12 @@ uploadInput.addEventListener('change', async () => {
     const file = uploadInput.files[0];
     uploadInput.value = '';
     if (!file || state.busy) return;
-    state.busy = true;
+    setBusy(true);
     railMessages.say('Preparing the photo…');
     const body = await prepareUpload(file);
     railMessages.say('Looking at the Artefact… this can take up to a minute.');
     const res = await callServer('POST', '/api/artefact', body, { 'Content-Type': body.type || 'application/octet-stream' });
-    state.busy = false;
+    setBusy(false);
     if (!res.ok) {
         railMessages.say(artefactList.hidden ? OPENING_HINT : '');
         railMessages.error([res.error, ...(res.details ?? [])].join(' '));
@@ -170,10 +173,10 @@ function clearPage() {
 // from the Artefact list (by one of its Threads). Opening waits while an upload or a send is under way.
 async function openSaved(threadId = null) {
     if (state.busy) return;
-    state.busy = true;
+    setBusy(true);
     railMessages.say('Opening your Artefact…');
     const res = await callServer('GET', threadId ? `/api/artefact?thread=${encodeURIComponent(threadId)}` : '/api/artefact');
-    state.busy = false;
+    setBusy(false);
     refreshArtefactList();
     if (!res.ok) {
         railMessages.clear();
@@ -402,8 +405,7 @@ function expand(threadId) {
     showDraft();
     showTurns();
     showInsightCanvas();
-    chatInput.focus();
-    putCaret(endOfMessage()); // writing carries on where the message ends
+    writeOn();
 }
 
 // Send the expanded Thread back to its resting place. Its draft is put away, its circles leave
@@ -451,10 +453,10 @@ newThread.addEventListener('click', async () => {
         trayMessages.error('Wait for fCrit to finish, then start another Thread.');
         return;
     }
-    state.busy = true;
+    setBusy(true);
     const { artefactId } = state;
     const res = await callServer('POST', '/api/thread', JSON.stringify({ artefactId }), { 'Content-Type': 'application/json' });
-    state.busy = false;
+    setBusy(false);
     if (state.artefactId !== artefactId) return; // signed out meanwhile
     if (!res.ok) {
         trayMessages.error(res.error);
@@ -581,10 +583,7 @@ function arm(on) {
     document.body.classList.toggle('freehand-drawing', armed);
 }
 
-brush.addEventListener('click', (e) => {
-    e.preventDefault();
-    arm(!armed);
-});
+brush.addEventListener('click', () => arm(!armed));
 
 (function drawing() {
     let points = null;
@@ -661,6 +660,12 @@ function endOfMessage() {
     if (fillerBreak()) end.setEndBefore(fillerBreak());
     end.collapse(false);
     return end;
+}
+
+// Writing carries on where the message ends.
+function writeOn() {
+    chatInput.focus();
+    putCaret(endOfMessage());
 }
 
 function putCaret(at) {
@@ -760,10 +765,12 @@ function makeMarkDraggable(el, id) {
         moveGhost(e);
     });
 
+    const isOverMessage = (e) => messageBox.contains(document.elementFromPoint(e.clientX, e.clientY));
+
     const moveGhost = (e) => {
         ghost.style.left = `${e.clientX - 12}px`;
         ghost.style.top = `${e.clientY - 12}px`;
-        ghost.classList.toggle('is-over-input', chatInput.contains(document.elementFromPoint(e.clientX, e.clientY)));
+        ghost.classList.toggle('is-over-input', isOverMessage(e));
     };
 
     el.addEventListener('pointermove', (e) => {
@@ -774,7 +781,7 @@ function makeMarkDraggable(el, id) {
         if (!ghost) return;
         ghost.remove();
         ghost = null;
-        if (chatInput.contains(document.elementFromPoint(e.clientX, e.clientY))) dropInlineMark(id, e.clientX, e.clientY);
+        if (isOverMessage(e)) dropInlineMark(id, e.clientX, e.clientY);
     });
 }
 
@@ -797,6 +804,16 @@ function readMessage() {
     };
     walk(chatInput);
     return text.replace(/ /g, ' ');
+}
+
+// Send is greyed while there is nothing to send, and while fCrit is at work.
+function showSend() {
+    sendButton.disabled = state.busy || !readMessage().trim();
+}
+
+function setBusy(busy) {
+    state.busy = busy;
+    showSend();
 }
 
 // A message's text as it goes in the message box.
@@ -833,6 +850,7 @@ function keepDraft() {
     }
     drafts.write(state.expandedId, { text: readMessage(), marks: [...drawn.values()] });
     showDraftCircles();
+    showSend();
 }
 
 function showDraftCircles() {
@@ -858,6 +876,7 @@ function showDraft() {
     }
     showDraftCircles();
     chatInput.replaceChildren(...messageNodes(text));
+    showSend();
 }
 
 chatInput.addEventListener('input', keepDraft);
@@ -975,7 +994,7 @@ async function send() {
 
     chatInput.replaceChildren(); // the message and its circles stay in the draft until it is saved
     thread.notice = null;
-    state.busy = true;
+    setBusy(true);
     showTurns();
     showAfterAdding();
     threadMessages.clear();
@@ -983,7 +1002,7 @@ async function send() {
     const res = await callServer('POST', '/api/turn', JSON.stringify({ threadId, message, marks }), {
         'Content-Type': 'application/json',
     });
-    state.busy = false;
+    setBusy(false);
     if (state.threads.get(threadId) !== thread) return; // signed out meanwhile
 
     // The user's turn is saved unless the request was refused outright.
@@ -1000,6 +1019,7 @@ async function send() {
         if (threadId === state.expandedId) {
             chatInput.prepend(...messageNodes(message), document.createTextNode(' '));
             if (document.activeElement !== chatInput) caret = endOfMessage();
+            showSend();
         }
     }
     if (res.status === 429) {
@@ -1159,6 +1179,18 @@ watchSession({
         showArtefactList([]);
         railMessages.clear();
     },
+});
+
+sendButton.addEventListener('click', () => {
+    send();
+    writeOn();
+});
+
+// The strip is part of the message box: a press on it, between its tools, goes to the text.
+messageStrip.addEventListener('mousedown', (e) => {
+    if (e.target !== messageStrip) return;
+    e.preventDefault();
+    if (document.activeElement !== chatInput) writeOn();
 });
 
 chatInput.addEventListener('keydown', (e) => {

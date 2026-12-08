@@ -93,13 +93,18 @@
                     <ol id="chat-thread"></ol>
                     <p id="thread-message" class="message" role="status"></p>
                     <form action="" id="window--chat-input">
-                        <div id="chat-input" contenteditable="true" data-placeholder="What can you see? Circle a place with the brush, and the circle goes in here."></div>
-                        <div class="input-toolbar">
-                            <div id="freehand-toggle" class="buttons" aria-pressed="false">
-                                <span class="material-symbols-outlined">
-                                    brush
-                                </span>
-                                <span class="tooltip--text">Circle a place on the Artefact</span>
+                        <!-- One frame: the text, and the strip of tools below it -->
+                        <div id="message-box">
+                            <div id="chat-input" contenteditable="true" data-placeholder="What can you see? Circle a place with the brush, and the circle goes in here."></div>
+                            <div id="message-box--strip">
+                                <button type="button" id="freehand-toggle" class="tool" aria-label="Circle a place on the Artefact" aria-pressed="false">
+                                    <span class="material-symbols-outlined" aria-hidden="true">brush</span>
+                                    <span class="tooltip--text">Circle a place on the Artefact</span>
+                                </button>
+                                <button type="button" id="send" class="tool" aria-label="Send" disabled>
+                                    <span class="material-symbols-outlined" aria-hidden="true">arrow_upward</span>
+                                    <span class="tooltip--text">Send (Enter)</span>
+                                </button>
                             </div>
                         </div>
                     </form>

@@ -17,7 +17,10 @@ const codeForm = document.getElementById('sign-in--code');
 const address = document.getElementById('sign-in--address');
 const token = document.getElementById('sign-in--token');
 const status = document.getElementById('sign-in--status');
-const signOut = document.getElementById('sign-out');
+const corner = document.getElementById('corner');
+const account = document.getElementById('account');
+const accountMenu = document.getElementById('account-menu');
+const accountEmail = document.getElementById('account-email');
 
 const INVITE_ONLY = 'fCrit is invite-only, and this email has no invite. If you expected one, check the address or ask the person who told you about fCrit.';
 
@@ -63,7 +66,27 @@ codeForm.addEventListener('submit', async (e) => {
 
 dialog.addEventListener('cancel', (e) => e.preventDefault()); // Escape does not skip signing in
 document.getElementById('sign-in--restart').addEventListener('click', askForEmail);
-signOut.addEventListener('click', () => supabase.auth.signOut());
+
+// ---------- the account menu ----------
+
+function setMenuOpen(open) {
+    accountMenu.hidden = !open;
+    account.setAttribute('aria-expanded', String(open));
+}
+
+account.addEventListener('click', () => setMenuOpen(accountMenu.hidden));
+document.addEventListener('pointerdown', (e) => {
+    if (!accountMenu.contains(e.target) && !account.contains(e.target)) setMenuOpen(false);
+}, true); // circles and bubbles stop a press from reaching the page
+document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || accountMenu.hidden) return;
+    if (accountMenu.contains(document.activeElement)) account.focus();
+    setMenuOpen(false);
+});
+document.getElementById('sign-out').addEventListener('click', () => {
+    setMenuOpen(false);
+    supabase.auth.signOut();
+});
 
 /** The signed-in session's access token, refreshed if it has expired; null when signed out. */
 export async function accessToken() {
@@ -85,9 +108,11 @@ export function watchSession({ onSignedIn, onSignedOut }) {
     let signedIn = null;
     supabase.auth.onAuthStateChange((event, session) => {
         const now = Boolean(session);
+        accountEmail.textContent = session?.user.email ?? '';
         if (now === signedIn) return; // token refreshes and repeats
         signedIn = now;
-        signOut.hidden = !now;
+        corner.hidden = !now;
+        setMenuOpen(false);
         if (now) {
             dialog.close();
             // Supabase calls back inside its own lock; leave it before calling the server.

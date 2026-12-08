@@ -3,7 +3,7 @@
 const STEPS = [
     {
         title: 'A Thread lives in its bubble',
-        text: 'Each Thread is a bubble on the canvas, beside the Artefact, listing the phrases kept from it. Press "Expand" to read it and write in it. One Thread is expanded at a time: it stays put while you pan the canvas, and you can drag it by its title bar. "Collapse", or a press on the canvas, puts it back. "New Thread" starts another.',
+        text: 'Each Thread is a bubble on the canvas, beside the Artefact, listing the phrases kept from it. Click the top of a bubble to expand it, so you can read it and write in it. One Thread is expanded at a time: it stays put while you pan the canvas, and you can drag it by its title bar. Its Collapse button, at the top right, or a press on the canvas, puts it back. The button at the bottom of the canvas starts a new Thread.',
     },
     {
         title: 'Circle a place as you write',

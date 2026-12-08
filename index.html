@@ -60,48 +60,38 @@
                         </div>
                     </div>
                 </figure>
-                <div class="canvas-top">
-                    <header>
-                        <div id="logo">
-                            <h1>fCrit</h1>
-                            <h4>Reflective Dialogue on Furniture Forms</h4>
-                        </div>
-                        <button type="button" id="btn--showTut" aria-label="Open tutorial">
-                            <span class="material-symbols-outlined">
-                                question_mark
-                            </span>
-                            <span class="tooltip--text">Open tutorial</span>
-                        </button>
+                <!-- The rail: the user's Artefacts. Only the list scrolls and folds. -->
+                <div class="rail">
+                    <header id="logo">
+                        <h1>fCrit</h1>
+                        <h4>Reflective Dialogue on Furniture Forms</h4>
                     </header>
-                    <!-- The Artefact list (conversation.js): most recently used first. Collapsible. -->
+                    <button type="button" id="upload">
+                        <span class="material-symbols-outlined" aria-hidden="true">add_photo_alternate</span>
+                        <span>Upload a photo</span>
+                    </button>
+                    <input type="file" id="upload-input" accept="image/*" hidden>
+                    <p id="rail-message" class="message" role="status"></p>
+                    <!-- The Artefact list (conversation.js): most recently used first -->
                     <nav id="artefact-list" aria-label="Your Artefacts" hidden>
-                        <button type="button" id="artefact-list--toggle" class="upload-panel--button" aria-expanded="true" aria-controls="artefact-list--list">
-                            <span class="material-symbols-outlined">expand_less</span>
+                        <button type="button" id="artefact-list--toggle" class="list-toggle" aria-expanded="true" aria-controls="artefact-list--list">
+                            <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
                             <span>Your Artefacts</span>
                         </button>
                         <ol id="artefact-list--list"></ol>
                     </nav>
-                    <div class="upload-panel">
-                        <label class="upload-panel--button">
-                            <input type="file" id="upload-input" accept="image/*" hidden>
-                            <span class="material-symbols-outlined">add_photo_alternate</span>
-                            <span>Upload a photo</span>
-                        </label>
-                        <button type="button" id="new-thread" class="upload-panel--button" hidden>
-                            <span class="material-symbols-outlined">add_comment</span>
-                            <span>New Thread</span>
-                        </button>
-                        <p id="status" role="status">Upload a photo of an Artefact to start.</p>
-                        <button type="button" id="sign-out" class="upload-panel--button" hidden>Sign out</button>
-                    </div>
                 </div>
                 <!-- The expanded Thread (thread-panel.js, conversation.js): the one place a Thread is read and written -->
                 <section id="expanded-thread" aria-label="Expanded Thread" hidden>
                     <div id="expanded-thread--bar">
                         <span id="expanded-thread--title"></span>
-                        <button type="button" id="expanded-thread--collapse">Collapse</button>
+                        <button type="button" id="expanded-thread--collapse" class="icon-button" aria-label="Collapse">
+                            <span class="material-symbols-outlined" aria-hidden="true">close_fullscreen</span>
+                            <span class="tooltip--text">Collapse</span>
+                        </button>
                     </div>
                     <ol id="chat-thread"></ol>
+                    <p id="thread-message" class="message" role="status"></p>
                     <form action="" id="window--chat-input">
                         <div id="chat-input" contenteditable="true" data-placeholder="What can you see? Circle a place with the brush, and the circle goes in here."></div>
                         <div class="input-toolbar">
@@ -114,6 +104,31 @@
                         </div>
                     </form>
                 </section>
+                <!-- The canvas tools, in the space the rail and the expanded Thread leave free (thread-panel.js) -->
+                <div id="tray" hidden>
+                    <p id="tray-message" class="message" role="status"></p>
+                    <div class="tray--tools">
+                        <button type="button" id="new-thread" aria-label="Start a new Thread">
+                            <span class="material-symbols-outlined" aria-hidden="true">add_comment</span>
+                            <span class="tooltip--text">Start a new Thread</span>
+                        </button>
+                    </div>
+                </div>
+                <!-- The corner: the app and the account. Absent while signed out (auth.js). -->
+                <div id="corner" hidden>
+                    <button type="button" id="btn--showTut" class="icon-button" aria-label="Open tutorial">
+                        <span class="material-symbols-outlined" aria-hidden="true">question_mark</span>
+                        <span class="tooltip--text">Open tutorial</span>
+                    </button>
+                    <button type="button" id="account" class="icon-button" aria-label="Account" aria-expanded="false" aria-controls="account-menu">
+                        <span class="material-symbols-outlined" aria-hidden="true">account_circle</span>
+                        <span class="tooltip--text">Account</span>
+                    </button>
+                    <div id="account-menu" hidden>
+                        <p id="account-email"></p>
+                        <button type="button" id="sign-out">Sign out</button>
+                    </div>
+                </div>
             </div>
             <!-- The Timeline (timeline.js): shows the Insight Canvas by a window of time -->
             <section id="timeline" aria-label="Timeline" hidden></section>

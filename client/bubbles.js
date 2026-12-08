@@ -1,6 +1,6 @@
 // Thread bubbles: each Thread on the Artefact as a collapsed bubble on the Insight Canvas, listing
-// its Insights. Bubbles can be dragged; one that never was stands in a column to the right of the
-// photo. While a Thread is expanded (thread-panel.js) a dashed outline marks where its bubble
+// its Insights. A click on a bubble's head expands it. Bubbles can be dragged; one that never was
+// stands in a column to the right of the photo. While a Thread is expanded (thread-panel.js) a dashed outline marks where its bubble
 // rests. Pointers work from a bubble's Insights as they do from a turn (conversation.js).
 
 const GAP = 16; // px between undragged bubbles, and from the photo
@@ -60,8 +60,12 @@ export function createBubbles({ container, canvas, insightsOf, noInsights, notes
         el.setAttribute('aria-label', titleOf(thread));
 
         const head = make('div', 'bubble--head');
-        const expand = make('button', '', 'Expand');
+        const expand = make('button', 'icon-button');
         expand.type = 'button';
+        expand.setAttribute('aria-label', 'Expand');
+        const icon = make('span', 'material-symbols-outlined', 'open_in_full');
+        icon.setAttribute('aria-hidden', 'true');
+        expand.append(icon, make('span', 'tooltip--text', 'Expand'));
         expand.disabled = isExpanded;
         expand.addEventListener('click', () => onExpand(threadId));
         head.append(make('span', 'bubble--title', titleOf(thread)), expand);
@@ -101,7 +105,7 @@ export function createBubbles({ container, canvas, insightsOf, noInsights, notes
             e.stopPropagation(); // don't pan the Insight Canvas
             raise(el);
             if (e.button !== 0 || e.target.closest(NOT_A_HANDLE)) return;
-            press = { x: e.clientX, y: e.clientY, left: el.offsetLeft, top: el.offsetTop, moved: false };
+            press = { x: e.clientX, y: e.clientY, left: el.offsetLeft, top: el.offsetTop, onHead: !!e.target.closest('.bubble--head'), moved: false };
             el.setPointerCapture(e.pointerId);
         });
 
@@ -116,15 +120,25 @@ export function createBubbles({ container, canvas, insightsOf, noInsights, notes
         });
 
         const release = () => {
-            const moved = press?.moved;
+            const released = press;
             press = null;
             el.classList.remove('is-dragged');
+            if (released?.moved) keepPlace();
+            return released;
+        };
+
+        function keepPlace() {
             const thread = threads.find((t) => t.threadId === threadId);
-            if (!moved || !thread) return;
+            if (!thread) return;
             thread.bubble = { x: el.offsetLeft / photo.scale, y: el.offsetTop / photo.scale };
             onMove(threadId, thread.bubble);
-        };
-        el.addEventListener('pointerup', release);
+        }
+
+        // The press is captured, so its click would never reach the head: it is caught here.
+        el.addEventListener('pointerup', () => {
+            const released = release();
+            if (released?.onHead && !released.moved) onExpand(threadId);
+        });
         el.addEventListener('pointercancel', release);
     }
 

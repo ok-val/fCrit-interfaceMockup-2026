@@ -3,7 +3,7 @@
 // and on the Artefact. A circle that already exists is dragged into a message to point at it again.
 // Everything sent is saved on the server as it happens (server/api.mjs): on sign-in the page opens the
 // most recently used Artefact, and each message sends only its text and the circles first drawn for
-// it. The Artefact list across the top of the Insight Canvas holds every Artefact, most recently
+// it. The Artefact list, in the rail at the left, holds every Artefact, most recently
 // used first, and opens any of them. Highlighting a phrase in a turn keeps it as an Insight, and
 // hovering an Insight or a turn draws Pointers to its circles. An Artefact can have several
 // Threads, each a bubble on the Insight Canvas (bubbles.js). A Thread is read and written only
@@ -15,6 +15,7 @@
 import { accessToken, watchSession } from './auth.js';
 import { columnWidth, createBubbles } from './bubbles.js';
 import { createDrafts } from './drafts.mjs';
+import { createMessages } from './messages.mjs';
 import { clearPointers, drawPointers } from './pointers.js';
 import { createThreadPanel } from './thread-panel.js';
 import { createTimeline } from './timeline.js';
@@ -26,6 +27,7 @@ const DISPLAY_LONG_EDGE = 640; // px on the Insight Canvas, at no zoom
 const MIN_RADIUS = 0.025; // of the photo's long edge: a tap still makes a circle you can see
 const PRESS_WITHIN = 4; // px the pointer can move in a press on the canvas; further is a pan
 const UPLOAD_LIMIT = 4 * 1024 * 1024; // Vercel refuses request bodies over 4.5 MB
+const OPENING_HINT = 'Upload a photo of an Artefact to start.';
 const SERVER_FORMATS = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif', 'image/tiff'];
 
 const viewport = document.querySelector('.viewport');
@@ -33,14 +35,15 @@ const world = document.querySelector('.world');
 const artefact = document.querySelector('.artefact');
 const photoImg = document.getElementById('artefact-photo');
 const marksSvg = document.getElementById('artefact-marks');
+const rail = document.querySelector('.rail');
 const uploadInput = document.getElementById('upload-input');
-const statusLine = document.getElementById('status');
 const chatThread = document.getElementById('chat-thread');
 const chatInput = document.getElementById('chat-input');
 const brush = document.getElementById('freehand-toggle');
 const artefactList = document.getElementById('artefact-list');
 const listToggle = document.getElementById('artefact-list--toggle');
 const listTiles = document.getElementById('artefact-list--list');
+const tray = document.getElementById('tray');
 const newThread = document.getElementById('new-thread');
 const insightMenu = document.getElementById('insight-menu');
 
@@ -70,10 +73,14 @@ const drawn = new Map();
 // Where the caret last was in the message box (a Range), or null if it never was there.
 let caret = null;
 
-function setStatus(text, isError = false) {
-    statusLine.textContent = text;
-    statusLine.classList.toggle('is-error', isError);
-}
+// Each message shows with the control that caused it, whatever it is about: uploading and choosing
+// an Artefact under "Upload a photo", anything done in the expanded Thread above its message box,
+// and "New Thread" and anything done to a collapsed Thread above the tray.
+const railMessages = createMessages(document.getElementById('rail-message'), [rail]);
+const threadMessages = createMessages(document.getElementById('thread-message'), [document.getElementById('expanded-thread')]);
+const trayMessages = createMessages(document.getElementById('tray-message'), [tray, document.getElementById('bubbles')]);
+
+const messagesOf = (threadId) => (threadId === state.expandedId ? threadMessages : trayMessages);
 
 // ---------- upload ----------
 
@@ -115,22 +122,25 @@ async function callServer(method, url, body, headers = {}) {
     return { ok: false, status: res.status, error: data?.error ?? `The server answered ${res.status}.`, details: data?.details ?? [], data };
 }
 
+document.getElementById('upload').addEventListener('click', () => uploadInput.click());
+
 uploadInput.addEventListener('change', async () => {
     const file = uploadInput.files[0];
     uploadInput.value = '';
     if (!file || state.busy) return;
     state.busy = true;
-    setStatus('Preparing the photo…');
+    railMessages.say('Preparing the photo…');
     const body = await prepareUpload(file);
-    setStatus('Looking at the Artefact… this can take up to a minute.');
+    railMessages.say('Looking at the Artefact… this can take up to a minute.');
     const res = await callServer('POST', '/api/artefact', body, { 'Content-Type': body.type || 'application/octet-stream' });
     state.busy = false;
     if (!res.ok) {
-        setStatus([res.error, ...(res.details ?? [])].join(' '), true);
+        railMessages.say(artefactList.hidden ? OPENING_HINT : '');
+        railMessages.error([res.error, ...(res.details ?? [])].join(' '));
         return;
     }
     showThread(res.data.thread);
-    setStatus('Circle a place with the brush: the circle goes into your message.');
+    railMessages.confirm('Circle a place with the brush: the circle goes into your message.');
     refreshArtefactList();
 });
 
@@ -145,7 +155,9 @@ function clearPage() {
     bubbles.clear();
     panel.close();
     showTimeline();
-    newThread.hidden = true;
+    tray.hidden = true;
+    threadMessages.clear();
+    trayMessages.clear();
     hoverWords(null);
     closeInsightMenu();
     chatThread.replaceChildren();
@@ -159,20 +171,21 @@ function clearPage() {
 async function openSaved(threadId = null) {
     if (state.busy) return;
     state.busy = true;
-    setStatus('Opening your Artefact…');
+    railMessages.say('Opening your Artefact…');
     const res = await callServer('GET', threadId ? `/api/artefact?thread=${encodeURIComponent(threadId)}` : '/api/artefact');
     state.busy = false;
     refreshArtefactList();
     if (!res.ok) {
-        setStatus(res.error, true);
+        railMessages.clear();
+        railMessages.error(res.error);
         return;
     }
     if (res.data.thread) {
         showThread(res.data.thread);
-        setStatus('');
+        railMessages.clear();
     } else {
         clearPage();
-        setStatus('Upload a photo of an Artefact to start.');
+        railMessages.say(OPENING_HINT);
     }
 }
 
@@ -198,7 +211,7 @@ function dayLabel(iso) {
 function pickArtefact({ artefactId, threadId }) {
     if (artefactId === state.artefactId) return;
     if (state.busy) {
-        setStatus('Wait for fCrit to finish, then open another Artefact.', true);
+        railMessages.error('Wait for fCrit to finish, then open another Artefact.');
         return;
     }
     openSaved(threadId); // an unsent message waits in its Thread's draft
@@ -266,7 +279,7 @@ function showThread({ artefactId, photo, marks, otherThreads, ...thread }) {
         state.marks.set(m.id, m);
         drawMark(m);
     }
-    newThread.hidden = false;
+    tray.hidden = false;
     if ([...state.threads.values()].some((t) => t.turns.length)) showInsightCanvas();
     else expand(thread.threadId);
 }
@@ -350,11 +363,11 @@ const bubbles = createBubbles({
     isShown: (thread) => !shown || shown.threads.has(thread.threadId) || thread.threadId === state.expandedId || drafts.has(thread.threadId),
     onExpand: (threadId) => {
         expand(threadId);
-        setStatus('');
+        trayMessages.clear();
     },
     onMove: async (threadId, { x, y }) => {
         const res = await callServer('PUT', '/api/thread', JSON.stringify({ threadId, x, y }), { 'Content-Type': 'application/json' });
-        if (!res.ok) setStatus(`Where you put the bubble was not saved. ${res.error}`, true);
+        if (!res.ok) trayMessages.error(`Where you put the bubble was not saved. ${res.error}`);
     },
 });
 
@@ -376,7 +389,7 @@ const panel = createThreadPanel({
     bar: document.getElementById('expanded-thread--bar'),
     title: document.getElementById('expanded-thread--title'),
     stage: document.querySelector('.stage'),
-    controls: document.querySelector('.canvas-top'),
+    rail,
 });
 
 // Expand a Thread, to read it and write in it: its whole conversation, and its draft as it was
@@ -410,6 +423,7 @@ function collapse({ redraw = true } = {}) {
     caret = null;
     state.expandedId = null;
     panel.close();
+    threadMessages.clear();
     chatThread.replaceChildren();
     chatInput.replaceChildren();
     if (redraw) showInsightCanvas();
@@ -434,7 +448,7 @@ document.getElementById('expanded-thread--collapse').addEventListener('click', (
 
 newThread.addEventListener('click', async () => {
     if (state.busy) {
-        setStatus('Wait for fCrit to finish, then start another Thread.', true);
+        trayMessages.error('Wait for fCrit to finish, then start another Thread.');
         return;
     }
     state.busy = true;
@@ -443,7 +457,7 @@ newThread.addEventListener('click', async () => {
     state.busy = false;
     if (state.artefactId !== artefactId) return; // signed out meanwhile
     if (!res.ok) {
-        setStatus(res.error, true);
+        trayMessages.error(res.error);
         return;
     }
     const { thread } = res.data;
@@ -451,7 +465,8 @@ newThread.addEventListener('click', async () => {
     if (isNew) addThread(thread);
     expand(thread.threadId);
     showAfterAdding();
-    setStatus(isNew ? '' : 'This Thread is still empty: start here.');
+    if (isNew) trayMessages.clear();
+    else trayMessages.confirm('This Thread is still empty: start here.');
 });
 
 // ---------- circles on the Artefact ----------
@@ -601,7 +616,7 @@ brush.addEventListener('click', (e) => {
         drawn.set(circle.id, circle);
         arm(false);
         putInMessage(circle.id);
-        setStatus('The circle is in your message. Delete it there to remove it.');
+        threadMessages.confirm('The circle is in your message. Delete it there to remove it.');
     });
 })();
 
@@ -945,7 +960,7 @@ async function send() {
     if (!thread) return;
     if (!readMessage().trim()) return;
     if (state.busy) {
-        setStatus('Wait for fCrit to finish, then send your message.', true);
+        threadMessages.error('Wait for fCrit to finish, then send your message.');
         return;
     }
     const { threadId } = thread;
@@ -953,7 +968,7 @@ async function send() {
     keepDraft();
     const sent = drafts.send(threadId);
     if (!sent) {
-        setStatus('Wait for fCrit to finish, then send your message.', true); // on its way from another tab
+        threadMessages.error('Wait for fCrit to finish, then send your message.'); // on its way from another tab
         return;
     }
     const { message, marks } = sent;
@@ -963,7 +978,7 @@ async function send() {
     state.busy = true;
     showTurns();
     showAfterAdding();
-    setStatus('');
+    threadMessages.clear();
 
     const res = await callServer('POST', '/api/turn', JSON.stringify({ threadId, message, marks }), {
         'Content-Type': 'application/json',
@@ -1056,14 +1071,14 @@ async function keepInsight(span) {
     const insight = { id: crypto.randomUUID(), ...span, keptAt: new Date().toISOString(), saving: true };
     showInsight(insight);
     showAfterAdding();
-    setStatus('');
+    threadMessages.clear();
     const { id, threadId, turn, start, end } = insight;
     const res = await callServer('POST', '/api/insight', JSON.stringify({ id, threadId, turn, start, end }), {
         'Content-Type': 'application/json',
     });
     insight.saving = false;
     if (res.ok) return;
-    setStatus(`The phrase was not kept. ${res.error}`, true);
+    messagesOf(threadId).error(`The phrase was not kept. ${res.error}`);
     if (state.threads.has(threadId)) hideInsight(insight);
 }
 
@@ -1071,7 +1086,7 @@ async function removeInsight(insight) {
     hideInsight(insight);
     const res = await callServer('DELETE', `/api/insight?id=${encodeURIComponent(insight.id)}`);
     if (res.ok || res.status === 404) return;
-    setStatus(`The Insight was not removed. ${res.error}`, true);
+    messagesOf(insight.threadId).error(`The Insight was not removed. ${res.error}`);
     if (state.threads.has(insight.threadId)) showInsight(insight);
 }
 
@@ -1103,12 +1118,12 @@ function closeInsightMenu() {
         sel.removeAllRanges();
         if (!spans.length) return;
         if (spans.length > 1) {
-            setStatus('Highlight words in one turn at a time.', true);
+            threadMessages.error('Highlight words in one turn at a time.');
             return;
         }
         const [span] = spans;
         if (span.refused) {
-            setStatus(span.refused, true);
+            threadMessages.error(span.refused);
             return;
         }
         keepInsight(span);
@@ -1142,7 +1157,7 @@ watchSession({
         drafts.clear();
         clearPage();
         showArtefactList([]);
-        setStatus('');
+        railMessages.clear();
     },
 });
 

@@ -88,6 +88,10 @@ h6 {
     --canvas-width: 3000px;
     --canvas-height: 3000px;
     --bubble-width: 230px;
+    --rail-width: 156px;
+    --below-corner: 50px; /* 12 above its buttons, 30 of them, 8 below */
+    --ink: #6a655f;
+    --ink-dark: #4a4642;
 
     --chat-thread-bg-color: #F5F4F0;
     --root-bg-color: #EBE7DF;
@@ -113,40 +117,6 @@ main {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
 }
-
-/* The logo and the tutorial button, at the top-left of the Insight Canvas */
-header {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    padding: 6px 8px 6px 12px;
-
-    color: grey;
-    background-color: var(--chat-thread-bg-color);
-    border: 1px solid var(--border-color);
-    border-radius: var(--border-radius);
-    pointer-events: auto;
-}
-
-#logo {
-    display: grid;
-    grid-template-columns: 8ch 16ch;
-}
-
-#logo h1 {
-    display: inline-block;
-    font-size: 2rem;
-    font-family: "Funnel Display", sans-serif;
-    font-optical-sizing: auto;
-    font-weight: 800;
-}
-
-#logo h4 {
-    display: inline-block;
-    font-size: 0.75rem;
-    line-height: 0.8rem;
-}
-
 
 #tutorial--dialog {
     max-width: min(64ch, calc(100% - 32px));
@@ -265,16 +235,16 @@ button {
 }
 
 /* The expanded Thread (thread-panel.js): on the screen, not the canvas, so it stays put while the
-   canvas pans. It starts at the right edge, from below the top controls to just above the
-   Timeline; once dragged, its left and top are set on it. */
+   canvas pans. It starts at the right edge, from below the corner's buttons to just above the
+   Timeline; once dragged, its left and top are set on it. On a narrow window it leaves room for the
+   tray beside it. */
 
 #expanded-thread {
     position: absolute;
-    top: var(--below-controls, 12px);
+    top: var(--below-corner);
     right: 12px;
     bottom: 12px;
-    width: 380px;
-    max-width: calc(100% - 24px);
+    width: clamp(220px, 100% - var(--rail-width) - 120px, 380px);
 
     display: flex;
     flex-direction: column;
@@ -305,17 +275,6 @@ button {
 
 #expanded-thread--title {
     flex: 1;
-}
-
-#expanded-thread--bar button {
-    font-weight: 400;
-    font-size: 0.85em;
-    color: inherit;
-    cursor: pointer;
-}
-
-#expanded-thread--bar button:hover {
-    background-color: var(--btn-hover-color);
 }
 
 #chat-thread {
@@ -418,20 +377,28 @@ button {
     transform: translateY(-50%);
 }
 
-#btn--showTut {
-    position: relative;
-}
-
-#btn--showTut:hover {
-    background-color: white;
-}
-
-#btn--showTut:hover .tooltip--text {
+/* A button's tooltip: below it and in from its right edge, since most sit at the right of something */
+button:is(:hover, :focus-visible) > .tooltip--text {
     visibility: visible;
     opacity: 1;
-    top: 50%;
-    left: 120%;
-    transform: translateY(-50%);
+}
+
+button > .tooltip--text {
+    top: calc(100% + 4px);
+    right: 0;
+    pointer-events: none;
+}
+
+/* The tray's message shows where its tooltip would */
+#tray-message:not(:empty) + .tray--tools .tooltip--text {
+    display: none;
+}
+
+#tray button > .tooltip--text {
+    top: auto;
+    right: 50%;
+    bottom: calc(100% + 10px);
+    transform: translateX(50%);
 }
 
 .tooltip--text {
@@ -781,6 +748,7 @@ button {
     margin-bottom: 6px;
     font-size: 0.85em;
     color: #6a655f;
+    cursor: pointer;
 }
 
 .bubble--title {
@@ -791,14 +759,6 @@ button {
     margin: -4px 0 6px;
     font-size: 0.85em;
     color: #8a8580;
-}
-
-.bubble--head button {
-    cursor: pointer;
-}
-
-.bubble--head button:hover {
-    background-color: var(--btn-hover-color);
 }
 
 .bubble--insights {
@@ -822,7 +782,6 @@ button {
 /* The Timeline (timeline.js): a bar naming the window in force, over a calendar strip that folds away */
 
 #timeline {
-    --ink: #6a655f;
     padding: 4px 24px;
     border-top: 1px solid var(--border-color);
     border-radius: 0 0 var(--border-radius) var(--border-radius);
@@ -855,16 +814,12 @@ button {
 }
 
 /* "Today only" and "Show everything" sit at the right */
-.timeline--button {
-    flex: none;
-}
-
 .timeline--hint + .timeline--button {
     margin-left: auto;
 }
 
-.timeline--fold,
 .timeline--button {
+    flex: none;
     padding: 1px 8px;
     border: 1px solid var(--border-color);
     border-radius: var(--border-radius);
@@ -873,21 +828,6 @@ button {
     cursor: pointer;
 }
 
-.timeline--fold {
-    gap: 2px;
-    padding-left: 2px;
-}
-
-.timeline--fold .material-symbols-outlined {
-    font-size: 1.6em;
-    color: inherit;
-}
-
-.timeline--fold[aria-expanded="false"] .material-symbols-outlined {
-    transform: rotate(180deg);
-}
-
-.timeline--fold:hover,
 .timeline--button:hover:not(:disabled) {
     background-color: var(--btn-hover-color);
 }
@@ -977,34 +917,151 @@ button {
     border-left: 2px solid var(--ink);
 }
 
-/* The top controls, over the canvas: logo and tutorial, the Artefact list, upload and status */
+/* Controls that share a look: a list is a borderless toggle with a chevron, and a control nested in
+   something else is small and quiet */
 
-.canvas-top {
+.list-toggle {
+    flex: none;
+    gap: 2px;
+    padding: 0 4px 0 0;
+    border: 0;
+    color: var(--ink);
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.list-toggle:hover {
+    color: black;
+}
+
+.list-toggle .material-symbols-outlined {
+    font-size: 20px;
+    color: inherit;
+}
+
+.list-toggle[aria-expanded="false"] .material-symbols-outlined {
+    transform: rotate(-90deg);
+}
+
+.icon-button {
+    position: relative;
+    flex: none;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    cursor: pointer;
+}
+
+.icon-button:hover,
+.icon-button[aria-expanded="true"] {
+    background-color: var(--btn-hover-color);
+}
+
+.icon-button .material-symbols-outlined {
+    font-size: 18px;
+    color: var(--ink);
+}
+
+/* Messages (messages.mjs), each beside the control that caused it */
+
+.message {
+    flex: none;
+    font-size: 0.9em;
+    color: var(--ink);
+    background-color: rgba(255, 255, 255, 0.85);
+    padding: 2px 8px;
+    border-radius: var(--border-radius);
+    overflow-wrap: anywhere;
+}
+
+.message:empty {
+    display: none;
+}
+
+.message.is-error {
+    color: #b3261e;
+}
+
+.message.is-fading {
+    opacity: 0;
+    transition: opacity 400ms;
+}
+
+#tray-message {
+    text-align: center;
+}
+
+#thread-message {
+    margin: 0 12px 6px;
+    background-color: transparent;
+}
+
+/* The rail, down the left edge of the canvas: the logo, upload, and the Artefact list, which alone
+   scrolls and folds. The canvas is pressed through the empty part of it. */
+
+.rail {
     position: absolute;
     top: 12px;
     left: 12px;
-    right: 12px;
+    bottom: 12px;
+    width: var(--rail-width);
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
     gap: 8px;
     pointer-events: none;
 }
 
-.upload-panel {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    max-width: 100%;
+.rail > * {
+    pointer-events: auto;
 }
 
-/* The Artefact list: a roll of placeholder tiles, collapsible to its button. */
+#logo {
+    flex: none;
+    padding: 6px 10px;
+    color: grey;
+    background-color: var(--chat-thread-bg-color);
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius);
+}
+
+#logo h1 {
+    font-size: 2rem;
+    font-family: "Funnel Display", sans-serif;
+    font-optical-sizing: auto;
+    font-weight: 800;
+}
+
+#logo h4 {
+    font-size: 0.75rem;
+    line-height: 0.8rem;
+}
+
+#upload {
+    flex: none;
+    gap: 4px;
+    height: 40px;
+    font-weight: 600;
+    color: var(--ink-dark);
+    background-color: white;
+    border: 1.5px solid var(--ink-dark);
+    cursor: pointer;
+}
+
+#upload .material-symbols-outlined {
+    color: inherit;
+}
+
+#upload:hover {
+    background-color: var(--btn-hover-color);
+}
 
 #artefact-list {
     display: flex;
+    flex-direction: column;
     align-items: flex-start;
-    gap: 8px;
-    max-width: 100%;
+    gap: 6px;
+    min-height: 0;
 }
 
 #artefact-list[hidden],
@@ -1012,30 +1069,34 @@ button {
     display: none;
 }
 
-#artefact-list--toggle[aria-expanded="false"] .material-symbols-outlined {
-    transform: rotate(180deg);
+/* This toggle sits on the canvas, so it needs a ground to be read on */
+#artefact-list--toggle {
+    background-color: rgba(255, 255, 255, 0.85);
 }
 
 #artefact-list--list {
     display: flex;
+    flex-direction: column;
     gap: 6px;
-    margin: 0;
-    padding: 0 0 4px;
+    width: 100%;
+    min-height: 0;
+    padding: 0 4px 0 0;
     list-style: none;
-    overflow-x: auto;
-    pointer-events: auto;
+    overflow-y: auto;
 }
+
+/* The Artefact list's placeholder tiles */
 
 .artefact-list--tile {
     display: flex;
     align-items: flex-end;
     justify-content: center;
-    width: 64px;
+    width: 100%;
     height: 64px;
     padding: 4px;
     font: inherit;
     font-size: 0.75em;
-    color: #6a655f;
+    color: var(--ink);
     background-color: #f1efed;
     border: 1px solid var(--border-color);
     border-radius: var(--border-radius);
@@ -1047,42 +1108,125 @@ button {
 }
 
 .artefact-list--tile[aria-current="true"] {
-    border: 2px solid #6a655f;
+    border: 2px solid var(--ink);
     color: #2b2926;
 }
 
-.upload-panel--button {
+/* The tray: the canvas tools, at the bottom of the space the rail and the expanded Thread leave free
+   (--free-left and --free-right, thread-panel.js) */
+
+#tray {
+    position: absolute;
+    left: var(--free-left);
+    right: var(--free-right);
+    bottom: 12px;
+    padding: 0 12px;
     display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 2px;
-    padding: 2px 10px 2px 4px;
-    background-color: white;
-    border: 1px solid var(--border-color);
-    border-radius: var(--border-radius);
-    cursor: pointer;
-    user-select: none;
-    pointer-events: auto;
-    white-space: nowrap;
+    gap: 6px;
+    pointer-events: none;
 }
 
-.upload-panel--button:hover {
-    background-color: var(--btn-hover-color);
-}
-
-#status {
-    font-size: 0.9em;
-    color: #6a655f;
-    background-color: rgba(255, 255, 255, 0.85);
-    padding: 2px 8px;
-    border-radius: var(--border-radius);
-}
-
-#status:empty {
+#tray[hidden] {
     display: none;
 }
 
-#status.is-error {
-    color: #b3261e;
+@media (prefers-reduced-motion: no-preference) {
+    #tray {
+        transition: left 200ms, right 200ms;
+    }
+}
+
+.tray--tools {
+    padding: 6px;
+    background-color: var(--chat-thread-bg-color);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    box-shadow: 0 4px 14px rgba(82, 82, 82, 0.28);
+    pointer-events: auto;
+}
+
+#new-thread {
+    position: relative;
+    width: 44px;
+    height: 44px;
+    background-color: var(--ink-dark);
+    border-color: var(--ink-dark);
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+#new-thread:hover {
+    background-color: #2b2926;
+}
+
+#new-thread .material-symbols-outlined {
+    font-size: 28px;
+    color: white;
+}
+
+/* The corner: the tutorial and the account */
+
+#corner {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    display: flex;
+    gap: 4px;
+}
+
+#corner[hidden],
+#account-menu[hidden] {
+    display: none;
+}
+
+#corner .icon-button {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+}
+
+#corner .material-symbols-outlined {
+    font-size: 22px;
+}
+
+/* An open menu stands where the tooltip would */
+#account[aria-expanded="true"] .tooltip--text {
+    display: none;
+}
+
+#account-menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 0;
+    width: max-content;
+    min-width: 180px;
+    max-width: 320px;
+    padding: 4px;
+    background-color: white;
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius);
+    box-shadow: 1.5px 1.5px 8px rgba(82, 82, 82, 0.459);
+    z-index: 1;
+}
+
+#account-email {
+    padding: 2px 8px;
+    color: grey;
+    overflow-wrap: anywhere;
+}
+
+#sign-out {
+    width: 100%;
+    justify-content: flex-start;
+    padding: 2px 8px;
+    border: 0;
+    cursor: pointer;
+}
+
+#sign-out:hover {
+    background-color: var(--btn-hover-color);
 }
 
 /* canvas grid config */
@@ -1223,8 +1367,4 @@ canvas {
 
 #sign-in--status.is-error {
     color: #b3261e;
-}
-
-.upload-panel--button[hidden] {
-    display: none;
 }

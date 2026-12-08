@@ -65,9 +65,11 @@ function layOut(days) {
  *   set a window of time, or chose to show everything (null)
  */
 export function createTimeline({ container, labelOf, today, onWindow }) {
-    const fold = make('button', 'timeline--fold');
+    const fold = make('button', 'list-toggle');
     fold.type = 'button';
-    fold.append(make('span', 'material-symbols-outlined', 'expand_more'), make('span', '', 'Timeline'));
+    const chevron = make('span', 'material-symbols-outlined', 'expand_more');
+    chevron.setAttribute('aria-hidden', 'true');
+    fold.append(chevron, make('span', '', 'Timeline'));
     const label = make('p', 'timeline--label');
     label.setAttribute('role', 'status');
     const hint = make('p', 'timeline--hint', 'Click a month, or drag across a stretch.');

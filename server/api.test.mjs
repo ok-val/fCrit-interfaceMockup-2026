@@ -4,6 +4,7 @@ import { test, before } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import sharp from "sharp";
+import { markIds } from "../shared/turn-text.mjs";
 import { createArtefact, keepInsight, listArtefacts, moveBubble, openLatest, openThread, removeInsight, startThread, takeTurn } from "./api.mjs";
 import { createStore } from "./store.mjs";
 import { DAILY_TURN_LIMIT } from "./daily-limit.mjs";
@@ -223,8 +224,6 @@ function firstMessage(thread, text = (id) => `I like this {${id}}.`) {
   return { threadId: thread.threadId, message: text(id), marks: [{ id, cx: 200, cy: 200, r: 60 }] };
 }
 
-const TAGS = /\{([^{}]+)\}/g;
-
 test("fCrit's new-mark boxes are saved as its circles, a little larger than the box, inline where it put them", async () => {
   const { store, thread } = await testerWithArtefact();
   const request = firstMessage(thread);
@@ -264,7 +263,7 @@ test("reloading keeps the Artefact, its Thread, its turns and its circles, and e
   assert.deepEqual(reloaded.turns.map((t) => [t.n, t.author]), [[1, "user"], [2, "fcrit"], [3, "user"], [4, "fcrit"]]);
   assert.deepEqual(reloaded.marks.map((m) => [m.author, m.turn]), [["user", 1], ["fcrit", 2], ["user", 3]]);
   const saved = new Set(reloaded.marks.map((m) => m.id));
-  for (const t of reloaded.turns) for (const [, id] of t.text.matchAll(TAGS)) assert.ok(saved.has(id), `turn ${t.n}: {${id}} is not a saved mark`);
+  for (const t of reloaded.turns) for (const id of markIds(t.text)) assert.ok(saved.has(id), `turn ${t.n}: {${id}} is not a saved mark`);
   assert.equal(reloaded.turns[3].text, `Set this {${second.marks[0].id}} beside {${first.marks[0].id}}.`);
 });
 

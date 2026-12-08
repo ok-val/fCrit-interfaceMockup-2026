@@ -3,6 +3,7 @@
 // or null (cannot be checked here; the owner judges), with a detail line.
 
 import { parseTurn } from "../../server/engine.mjs";
+import { markIds } from "../../shared/turn-text.mjs";
 
 // A question is a run of text ending in one or more question marks. A turn carries one
 // questioning intention, which may take more than one question; whether several share one
@@ -23,7 +24,6 @@ function gap([x1, y1, x2, y2], c) {
 }
 
 const sentences = (text) => text.split(/(?<=[.?!])\s+/);
-const tagsIn = (text) => [...text.matchAll(/\{([^{}]+)\}/g)].map((m) => m[1]);
 
 // Every new mark sits near a mark the user made, or shares a sentence with one.
 function followsUser(turn, frame) {
@@ -37,7 +37,7 @@ function followsUser(turn, frame) {
   const astray = turn.new_marks.filter((m) => {
     const near = userMarks.some((c) => gap(m.box, c) <= reach);
     const related = sentences(turn.text).some((s) => {
-      const tags = tagsIn(s);
+      const tags = markIds(s);
       return tags.includes(m.id) && tags.some((t) => userTags.has(t));
     });
     return !near && !related;

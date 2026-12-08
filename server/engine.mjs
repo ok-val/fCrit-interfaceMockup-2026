@@ -12,6 +12,7 @@ import { z } from "zod";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { renderSnapshot } from "./snapshot.mjs";
 import { imageBlock, DEFAULT_MODEL } from "./model.mjs";
+import { markIds, renameMarks } from "../shared/turn-text.mjs";
 
 export const INSTRUCTIONS = `You are fCrit. You look at the form of an Artefact together with a designer, the user. The Artefact is one made thing (a piece of furniture, a sculpture, a mockup, a poster, a painting) seen in a single photo. The conversation is for the user: to help them see form and find their own words for it, so that the words and discoveries are theirs to carry into their next design. You ask rather than tell, and you never do the user's looking for them.
 
@@ -80,9 +81,6 @@ export const TurnSchema = z.object({
 // A reply without heard (a stand-in's) heard nothing.
 const ReplySchema = TurnSchema.extend({ heard: TurnSchema.shape.heard.default({ readings: [], joins: [], names: [] }) });
 
-/** A mark in a text: {<markId>} in stored text, {M#} or {N#} in the model's. */
-export const TAG = /\{([^{}]+)\}/g;
-
 // What the user has said about a piece (workingAnatomy in server/disagreements.mjs).
 const userText = (user) =>
   !user
@@ -131,9 +129,9 @@ export async function buildTurnRequest({ photo, anatomy, knowledge, marks, threa
   const snapshot = await renderSnapshot(photo, marks);
   const tagOf = new Map(snapshot.tags.map((t) => [t.markId, t.tag]));
   const toTags = (text) =>
-    text.replace(TAG, (_, id) => {
+    renameMarks(text, (id) => {
       if (!tagOf.has(id)) throw new Error(`Unknown mark {${id}} in: ${text}`);
-      return `{${tagOf.get(id)}}`;
+      return tagOf.get(id);
     });
 
   const turnNo = thread.length + 1;
@@ -188,7 +186,7 @@ export function parseTurn(raw, { tags, width, height }) {
     else if (!(x1 < x2 && y1 < y2)) shapeErrors.push(`${m.id}: box is not x1,y1 top left and x2,y2 bottom right`);
     else if (x1 < 0 || y1 < 0 || x2 > width || y2 > height) shapeErrors.push(`${m.id}: box runs outside the ${width} x ${height} photo`);
   });
-  const used = [...turn.text.matchAll(TAG)].map((m) => m[1]);
+  const used = markIds(turn.text);
   for (const t of used) if (!tags.includes(t) && !newIds.includes(t)) tagErrors.push(`{${t}} resolves to no mark`);
   for (const id of newIds) if (!used.includes(id)) tagErrors.push(`${id} is never placed in the text`);
   const errors = [...shapeErrors, ...tagErrors];
@@ -230,7 +228,7 @@ export async function runTurn(client, input, { model = DEFAULT_MODEL, effort = "
   }
   const idOf = new Map(snapshot.tags.map((t) => [t.tag, t.markId]));
   const turn = {
-    text: parsed.turn.text.replace(TAG, (whole, t) => (idOf.has(t) ? `{${idOf.get(t)}}` : whole)),
+    text: renameMarks(parsed.turn.text, (tag) => idOf.get(tag)),
     new_marks: parsed.turn.new_marks,
     heard: parsed.turn.heard,
   };

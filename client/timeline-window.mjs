@@ -2,8 +2,7 @@
 // days have activity, and what of the Insight Canvas was made or returned to in a window. Days are
 // 'YYYY-MM-DD' in the designer's own time, so they compare as text.
 
-/** The ids of the marks in a turn's text, made or referenced, in order. */
-export const markIds = (text) => [...text.matchAll(/\{([^{}]+)\}/g)].map((m) => m[1]);
+import { markIds } from '../shared/turn-text.mjs';
 
 /** The day an ISO time falls on. */
 export function dayOf(iso) {

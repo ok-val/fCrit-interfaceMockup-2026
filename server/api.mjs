@@ -6,7 +6,8 @@
 
 import { normalisePhoto } from "./photo.mjs";
 import { readAnatomy } from "./anatomy.mjs";
-import { runTurn, boxToCircle, TAG } from "./engine.mjs";
+import { runTurn, boxToCircle } from "./engine.mjs";
+import { markIds, renameMarks } from "../shared/turn-text.mjs";
 import { settle, workingAnatomy } from "./disagreements.mjs";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -195,7 +196,7 @@ export async function takeTurn(client, store, request, { knowledge, now = new Da
   const thread = await store.openThread(threadId);
   if (!thread) return NO_THREAD;
   const onArtefact = new Set(thread.marks.map((m) => m.id));
-  const used = new Set([...message.matchAll(TAG)].map((m) => m[1]));
+  const used = new Set(markIds(message));
   for (const m of newMarks) {
     if (onArtefact.has(m.id)) return refuse(`Mark ${m.id} is already on the Artefact.`);
     if (!used.has(m.id)) return refuse(`Mark ${m.id} is sent with the message but not in it.`);
@@ -227,7 +228,7 @@ export async function takeTurn(client, store, request, { knowledge, now = new Da
 
     const made = turn.new_marks.map((m) => ({ id: randomUUID(), ...boxToCircle(m.box) }));
     const idOf = new Map(turn.new_marks.map((m, i) => [m.id, made[i].id]));
-    const text = turn.text.replace(TAG, (whole, t) => (idOf.has(t) ? `{${idOf.get(t)}}` : whole));
+    const text = renameMarks(turn.text, (tag) => idOf.get(tag));
     // A circle of the user's own in the message, new or existing, is how they show what they dispute.
     const circled = [...thread.marks, ...userTurn.marks].some((m) => m.author === "user" && used.has(m.id));
     const claims = settle(thread.anatomy, thread.claims, turn.heard, { circled });

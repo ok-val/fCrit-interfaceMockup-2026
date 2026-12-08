@@ -17,7 +17,8 @@ import { createDrafts } from './drafts.mjs';
 import { clearPointers, drawPointers } from './pointers.js';
 import { createThreadPanel } from './thread-panel.js';
 import { createTimeline } from './timeline.js';
-import { activityByDay, afterAdding, arrivalWindow, dayOf, madeOrReturnedTo, markIds, settle } from './timeline-window.mjs';
+import { activityByDay, afterAdding, arrivalWindow, dayOf, madeOrReturnedTo, settle } from './timeline-window.mjs';
+import { NO_WORDS, markIds, pieces, spanToKeep, typedText } from '../shared/turn-text.mjs';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const DISPLAY_LONG_EDGE = 640; // px on the Insight Canvas, at no zoom
@@ -673,7 +674,7 @@ function readMessage() {
     let text = '';
     const walk = (node) => {
         for (const child of node.childNodes) {
-            if (child.nodeType === Node.TEXT_NODE) text += child.textContent.replace(/\{/g, '(').replace(/\}/g, ')');
+            if (child.nodeType === Node.TEXT_NODE) text += typedText(child.textContent);
             else if (child.dataset?.markId) text += `{${child.dataset.markId}}`;
             else if (child.nodeName === 'BR') text += '\n';
             else {
@@ -688,10 +689,18 @@ function readMessage() {
 
 // A message's text as it goes in the message box.
 function messageNodes(text) {
-    return text.split(/\{([^{}]+)\}/).flatMap((piece, i) => {
-        if (i % 2) return [inlineMark(piece, { editable: true })];
-        return piece.split('\n').flatMap((line, n) => [...(n ? [document.createElement('br')] : []), document.createTextNode(line)]);
-    });
+    // Words go in on both sides of every circle, empty or not, so the caret has somewhere to sit.
+    const nodes = [document.createTextNode('')];
+    for (const piece of pieces(text)) {
+        if (piece.mark) {
+            nodes.push(inlineMark(piece.mark, { editable: true }), document.createTextNode(''));
+            continue;
+        }
+        const lines = piece.words.split('\n');
+        nodes.pop();
+        nodes.push(...lines.flatMap((line, n) => [...(n ? [document.createElement('br')] : []), document.createTextNode(line)]));
+    }
+    return nodes;
 }
 
 // ---------- drafts: each Thread's unsent message and circles, kept in this browser ----------
@@ -770,20 +779,17 @@ function fillTurn(li, turn, threadId) {
     };
 
     li.replaceChildren();
-    let pos = 0;
-    for (const [i, piece] of turn.text.split(/\{([^{}]+)\}/).entries()) {
-        if (i % 2) {
-            placeAt(pos, inlineMark(piece, { editable: false }));
-            pos += tagLength(piece);
+    for (const piece of pieces(turn.text)) {
+        if (piece.mark) {
+            placeAt(piece.start, inlineMark(piece.mark, { editable: false }));
             continue;
         }
-        const chars = [...piece];
+        const chars = [...piece.words];
         for (let from = 0, to = 1; to <= chars.length; to++) {
-            if (to < chars.length && insightAt(pos + to) === insightAt(pos + from)) continue;
-            placeAt(pos + from, document.createTextNode(chars.slice(from, to).join('')));
+            if (to < chars.length && insightAt(piece.start + to) === insightAt(piece.start + from)) continue;
+            placeAt(piece.start + from, document.createTextNode(chars.slice(from, to).join('')));
             from = to;
         }
-        pos += chars.length;
     }
 }
 
@@ -909,8 +915,8 @@ function textLength(node) {
     return [...node.childNodes].reduce((sum, child) => sum + textLength(child), 0);
 }
 
-// The part of a selection that falls in one turn, as a span of its text without the spaces at
-// either end, or null if there are no words in it.
+// The part of a selection that falls in one turn, as the span of its text to keep or why it
+// can't be kept (spanToKeep), or null if there are no words in it.
 function spanIn({ li, threadId, turn }, selected) {
     if (!selected.intersectsNode(li)) return null;
     const part = document.createRange();
@@ -921,13 +927,13 @@ function spanIn({ li, threadId, turn }, selected) {
     before.selectNodeContents(li);
     before.setEnd(part.startContainer, part.startOffset);
 
-    const chars = [...turn.text];
-    let start = textLength(before.cloneContents());
-    let end = start + textLength(part.cloneContents());
-    while (start < end && !chars[start].trim()) start++;
-    while (start < end && !chars[end - 1].trim()) end--;
-    const phrase = chars.slice(start, end).join('').replace(/\{[^{}]+\}/g, ' ').replace(/\s+/g, ' ').trim();
-    return phrase ? { threadId, turn: turn.n, start, end, phrase, author: turn.author } : null;
+    const start = textLength(before.cloneContents());
+    const end = start + textLength(part.cloneContents());
+    const kept = [...state.insights.values()].filter((i) => i.threadId === threadId && i.turn === turn.n);
+    const span = spanToKeep(turn.text, start, end, kept);
+    // A stray drag across a space or a circle asks for nothing.
+    if (end === start || span.refused === NO_WORDS) return null;
+    return { threadId, turn: turn.n, author: turn.author, ...span };
 }
 
 // Show a turn's Insights as they now are, in the expanded Thread and in its Thread's bubble.
@@ -1004,8 +1010,8 @@ function closeInsightMenu() {
             return;
         }
         const [span] = spans;
-        if ([...state.insights.values()].some((i) => i.threadId === span.threadId && i.turn === span.turn && i.start < span.end && i.end > span.start)) {
-            setStatus('Some of those words are already kept.', true);
+        if (span.refused) {
+            setStatus(span.refused, true);
             return;
         }
         keepInsight(span);

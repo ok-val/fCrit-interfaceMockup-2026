@@ -19,7 +19,7 @@ Code is filed by where it runs:
 - `client/`: runs in the browser. `index.html` at the root loads it.
 - `server/`: runs in the functions. Each file in `api/` is a route that hands over to `server/http.mjs`.
 - `scripts/`: runs only on a developer's machine: the paid model checks, the offline stand-in, and the helpers only they use (`scripts/lib/`).
-- `shared/` (when it has something in it): imported by both the browser and the functions.
+- `shared/`: imported by both the browser and the functions.
 
 Tests sit beside the code they test (`*.test.mjs`).
 

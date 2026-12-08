@@ -40,21 +40,21 @@ This replaces two lines of ticket 14: under **Marking**, "A new circle stays on 
 
 Checked by `npm test`, through the draft module:
 
-- [ ] A draft holds a circle only while the message in the box, or the message on its way, contains it.
-- [ ] A draft kept before this change opens without its unplaced circles, and with its words.
-- [ ] The kept draft keeps the space at its end, a sent message is trimmed, and a box of only spaces is no draft.
+- [x] A draft holds a circle only while the message in the box, or the message on its way, contains it.
+- [x] A draft kept before this change opens without its unplaced circles, and with its words.
+- [x] The kept draft keeps the space at its end, a sent message is trimmed, and a box of only spaces is no draft.
 
 Checked by hand in `npm run dev:stand-in`, since the repo has no browser tests:
 
-- [ ] Drawing with an empty box gives `◯ `, and typing carries on after it.
-- [ ] Clicking in the middle of a sentence and then drawing puts the ◯ there.
-- [ ] Backspace over the ◯ removes the circle from the Artefact. Ctrl+Z brings it back.
-- [ ] A new circle dragged in a second time stays when one ◯ is deleted, and goes when the other is.
-- [ ] Deleting the ◯ of a mark from an earlier turn leaves that mark on the Artefact.
-- [ ] Draw, collapse the Thread, expand it: the ◯, the space after it and the circle are all back. The same after a reload.
-- [ ] A message that is only a ◯ is saved as a turn.
-- [ ] A circle drawn while fCrit is looking stays in the box after the reply.
-- [ ] The four texts read as above.
+- [x] Drawing with an empty box gives `◯ `, and typing carries on after it.
+- [x] Clicking in the middle of a sentence and then drawing puts the ◯ there.
+- [x] Backspace over the ◯ removes the circle from the Artefact. Ctrl+Z brings it back.
+- [x] A new circle dragged in a second time stays when one ◯ is deleted, and goes when the other is.
+- [x] Deleting the ◯ of a mark from an earlier turn leaves that mark on the Artefact.
+- [x] Draw, collapse the Thread, expand it: the ◯, the space after it and the circle are all back. The same after a reload.
+- [x] A message that is only a ◯ is saved as a turn.
+- [x] A circle drawn while fCrit is looking stays in the box after the reply. 
+- [x] The four texts read as above.
 
 `docs/test-plan.md` gets these rows, and its line on "a circle drawn and not yet dragged in" is corrected.
 
@@ -73,3 +73,15 @@ Notes for whoever builds it:
 - **The pairing rule belongs in the draft module** (`client/drafts.mjs`, tested in `client/drafts.test.mjs`), so `npm test` can check it. The module already works out which circles a message uses.
 - **The rest is page code** in `client/conversation.js`: the drawing handler, the code that drops a dragged circle into the box, the function that reads the box (it trims today), and the collapse code. The message box has no paste, cut or undo handling of its own; the browser's defaults apply.
 - **Not in scope:** the Mark Reference entry in the glossary, the server, and the migrations.
+
+**2026-12-08 (agent):** Built. `npm test` checks the three draft rules. Claude ran the by-hand list in headless Chrome against `npm run dev:offline`, with real key and mouse events, and every item passed; the boxes are left for Val's own pass. Choices made on the way:
+
+- **The space after the ◯.** When the caret is just before a space, as in the ticket's third row, that space is used and no second one is added. The caret goes after it.
+- **The space before the ◯** is added after a letter or a digit ("leg 2 ◯"), not after punctuation or another ◯.
+- **The message box now shows spaces as typed** (`white-space: pre-wrap`), so the space after a ◯ is seen and the caret sits after it.
+- **A ◯ in the message box can be selected**, so it is cut, copied and pasted with the words round it. Before, a cut or copy left the ◯ out, and pasting could not bring a circle back. A ◯ in a sent turn is still not selectable.
+- **A pasted ◯ whose circle the Thread no longer knows is dropped from the box**: one cut before the Thread was collapsed, or copied from another Thread's draft. The server would refuse a message that points at it.
+- **Expanding a Thread puts the caret at the end of its message**, where the browser put it at the start. So a circle drawn before the box is clicked goes at the end, and typing carries on there.
+- **The line break Chrome leaves in an emptied box** is not counted as part of the message. Without this the kept draft ended in a line break once the trim was gone.
+- **A ◯ goes into the box the way typing does**, through the browser's own editing (`document.execCommand('insertHTML')`), for a new circle and for a dragged one. So Ctrl+Z straight after drawing takes the ◯ out again, and the circle with it. Put in by the page's own code, as a dragged circle was before, the ◯ was outside the browser's undo history: Ctrl+Z then took out earlier words and brought back old circles. The command is marked deprecated, but browsers offer no other way to make an edit that undo knows about.
+- **Not checked:** Firefox and Safari.

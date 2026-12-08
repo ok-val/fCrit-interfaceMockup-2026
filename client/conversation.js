@@ -47,8 +47,8 @@ const state = {
     artefactId: null,
     expandedId: null, // the Thread that is expanded, if any
     // threadId -> { threadId, n, startedAt, bubble, turns }: every Thread on the Artefact, oldest
-    // first. While a message is on its way a Thread also has `sending` (its text), and after one
-    // went wrong a `notice` ({ text } in fCrit's voice, or { error, details }), until the next send.
+    // first. After a message went wrong a Thread also has a `notice` ({ text } in fCrit's voice, or
+    // { error, details }), until the next send. A message on its way is in the Thread's draft.
     threads: new Map(),
     photo: null, // { b64, width, height }
     // id -> { id, cx, cy, r, author, turn }. turn is null for a circle of the expanded Thread's
@@ -235,7 +235,11 @@ function showThread({ artefactId, photo, marks, otherThreads, ...thread }) {
     photoImg.src = `data:image/jpeg;base64,${photo.b64}`;
     artefact.hidden = false;
 
-    for (const t of [thread, ...otherThreads].sort((a, b) => a.n - b.n)) addThread(t);
+    for (const t of [thread, ...otherThreads].sort((a, b) => a.n - b.n)) {
+        addThread(t);
+        // A message that was on its way before a reload is saved by now, or never was.
+        drafts.loaded(t.threadId, t.turns.findLast((turn) => turn.author === 'user')?.text ?? null);
+    }
     state.timeWindow = arrivalWindow([...activity().keys()], today());
     timeline.fold();
     showTimeline(); // before centring: it takes some of the viewport's height
@@ -707,25 +711,17 @@ function messageNodes(text) {
 
 const circleOf = ({ id, cx, cy, r }) => ({ id, cx, cy, r });
 
-// A message on its way stays at the front of its Thread's draft until the server has saved it, so
-// a reload before then doesn't lose it. It is not in the message box meanwhile.
-const withSending = (sending, text) => [sending, text].filter(Boolean).join(' ');
-const withoutSending = (sending, text) => (sending && text.startsWith(sending) ? text.slice(sending.length).trimStart() : text);
-
 // Keep the expanded Thread's draft as it now is: the message, and every circle not yet sent,
 // dragged into the message or not.
 function keepDraft() {
-    const thread = state.threads.get(state.expandedId);
-    if (!thread) return;
+    if (!state.expandedId) return;
     const marks = [...state.marks.values()].filter((mark) => mark.turn === null).map(circleOf);
-    drafts.keep(thread.threadId, { text: withSending(thread.sending, readMessage()), marks });
+    drafts.write(state.expandedId, { text: readMessage(), marks });
 }
 
 // Bring back the expanded Thread's draft: its message in the box, its circles on the photo.
 function showDraft() {
-    const thread = state.threads.get(state.expandedId);
-    const { text: kept, marks } = drafts.of(thread.threadId);
-    const text = withoutSending(thread.sending, kept);
+    const { text, marks } = drafts.of(state.expandedId);
     for (const circle of marks) {
         if (state.marks.has(circle.id)) continue; // sent since it was kept
         const mark = { ...circle, author: 'user', turn: null };
@@ -733,24 +729,6 @@ function showDraft() {
         drawMark(mark);
     }
     chatInput.replaceChildren(...messageNodes(text));
-}
-
-// A message that was not saved goes back in the message box, before anything written since. If
-// its Thread is collapsed, it is still at the front of the draft.
-function returnToDraft(threadId, message) {
-    if (threadId !== state.expandedId) return;
-    chatInput.prepend(...messageNodes(message), document.createTextNode(' '));
-    keepDraft();
-}
-
-// A saved message, and its circles, are no longer part of its Thread's draft.
-function dropSentFromDraft(threadId, message) {
-    if (threadId === state.expandedId) {
-        keepDraft();
-        return;
-    }
-    const { text, marks } = drafts.of(threadId);
-    drafts.keep(threadId, { text: withoutSending(message, text), marks: marks.filter((circle) => !state.marks.has(circle.id)) });
 }
 
 chatInput.addEventListener('input', keepDraft);
@@ -837,7 +815,8 @@ function showTurns() {
         li.dataset.turn = turn.n;
         return li;
     });
-    if (thread.sending) turns.push(said({ text: thread.sending }, 'turn--user'), turnEl('turn--ai turn--pending', 'fCrit is looking…'));
+    const { sending } = drafts.of(thread.threadId);
+    if (sending) turns.push(said({ text: sending }, 'turn--user'), turnEl('turn--ai turn--pending', 'fCrit is looking…'));
     else if (thread.notice?.error) turns.push(errorEl(thread.notice));
     else if (thread.notice) turns.push(said(thread.notice, 'turn--ai'));
     else if (!turns.length) turns.push(turnEl('turn--empty', 'Nothing said yet.'));
@@ -850,22 +829,23 @@ function showTurns() {
 async function send() {
     const thread = state.threads.get(state.expandedId);
     if (!thread) return;
-    const message = readMessage();
-    if (!message) return;
+    if (!readMessage()) return;
     if (state.busy) {
         setStatus('Wait for fCrit to finish, then send your message.', true);
         return;
     }
     const { threadId } = thread;
     const sentAt = new Date().toISOString();
+    keepDraft();
     // Only the circles this message uses are sent: one drawn and never dragged in stays a draft.
-    const marks = [...new Set(markIds(message))]
-        .map((id) => state.marks.get(id))
-        .filter((mark) => mark?.turn === null)
-        .map(circleOf);
+    const sent = drafts.send(threadId);
+    if (!sent) {
+        setStatus('Wait for fCrit to finish, then send your message.', true); // on its way from another tab
+        return;
+    }
+    const { message, marks } = sent;
 
     chatInput.replaceChildren(); // the message and its circles stay in the draft until it is saved
-    thread.sending = message;
     thread.notice = null;
     state.busy = true;
     showTurns();
@@ -877,18 +857,19 @@ async function send() {
     });
     state.busy = false;
     if (state.threads.get(threadId) !== thread) return; // signed out meanwhile
-    thread.sending = null;
 
     // The user's turn is saved unless the request was refused outright.
     const userTurn = res.ok ? res.data.userTurn : res.data?.userTurn;
     if (userTurn) {
         userTurn.marks.forEach(saveMark);
         thread.turns.push({ ...userTurn, saidAt: sentAt });
-        dropSentFromDraft(threadId, message);
+        drafts.saved(threadId);
         refreshArtefactList(); // a saved turn makes this Artefact the most recently used
     } else {
-        // Nothing of this exchange is kept: the message goes back in the draft to send again.
-        returnToDraft(threadId, message);
+        // Nothing of this exchange is kept: the message goes back in the draft to send again, and
+        // in the message box, before anything written since, if its Thread is still expanded.
+        drafts.notSaved(threadId);
+        if (threadId === state.expandedId) chatInput.prepend(...messageNodes(message), document.createTextNode(' '));
     }
     if (res.status === 429) {
         // The daily turn limit: fCrit says so in its own voice. Nothing was saved, so the line

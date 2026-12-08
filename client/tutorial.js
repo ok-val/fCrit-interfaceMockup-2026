@@ -11,7 +11,7 @@ const STEPS = [
     },
     {
         title: 'Keep a phrase as an Insight',
-        text: 'Select a phrase in an expanded Thread, yours or fCrit\'s, and it is kept and listed on the Thread\'s bubble. Hover it, or a turn, to see the circles it is about. Click it to remove it.',
+        text: 'Select a phrase in an expanded Thread, yours or fCrit\'s, and press "Keep as Insight" beside it. It is kept and listed on the Thread\'s bubble. To keep several, press the highlighter in the message box: while it is on, each phrase you select is kept at once. Press it again to turn it off. Hover an Insight, or a turn, to see the circles it is about. Click it to remove it.',
     },
     {
         title: 'Look back with the Timeline',

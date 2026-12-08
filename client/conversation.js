@@ -4,7 +4,8 @@
 // Everything sent is saved on the server as it happens (server/api.mjs): on sign-in the page opens the
 // most recently used Artefact, and each message sends only its text and the circles first drawn for
 // it. The Artefact list, in the rail at the left, holds every Artefact, most recently
-// used first, and opens any of them. Highlighting a phrase in a turn keeps it as an Insight, and
+// used first, and opens any of them. A phrase selected in a turn is kept as an Insight by "Keep as
+// Insight" beside it, or at once while the highlighter is on, and
 // hovering an Insight or a turn draws Pointers to its circles. An Artefact can have several
 // Threads, each a bubble on the Insight Canvas (bubbles.js). A Thread is read and written only
 // while expanded (thread-panel.js), one at a time, and each keeps its own unsent message in this
@@ -42,6 +43,7 @@ const chatInput = document.getElementById('chat-input');
 const messageBox = document.getElementById('message-box'); // the text (chatInput), and the strip of tools below it
 const messageStrip = document.getElementById('message-box--strip');
 const brush = document.getElementById('freehand-toggle');
+const highlighter = document.getElementById('highlighter');
 const sendButton = document.getElementById('send');
 const artefactList = document.getElementById('artefact-list');
 const listToggle = document.getElementById('artefact-list--toggle');
@@ -49,6 +51,7 @@ const listTiles = document.getElementById('artefact-list--list');
 const tray = document.getElementById('tray');
 const newThread = document.getElementById('new-thread');
 const insightMenu = document.getElementById('insight-menu');
+const keepButton = document.getElementById('keep-insight');
 
 const state = {
     artefactId: null,
@@ -151,7 +154,8 @@ uploadInput.addEventListener('change', async () => {
 
 // Drafts stay in the browser as they were last kept.
 function clearPage() {
-    arm(false);
+    arm(null);
+    keepButton.hidden = true;
     Object.assign(state, { artefactId: null, expandedId: null, threads: new Map(), photo: null, marks: new Map(), insights: new Map(), timeWindow: null });
     drawn.clear();
     caret = null;
@@ -413,7 +417,8 @@ function expand(threadId) {
 function collapse({ redraw = true } = {}) {
     if (!state.expandedId) return;
     keepDraft();
-    arm(false);
+    arm(null);
+    keepButton.hidden = true;
     closeInsightMenu();
     clearHover();
     for (const [id, mark] of state.marks) {
@@ -439,7 +444,7 @@ document.getElementById('expanded-thread--collapse').addEventListener('click', (
     let press = null;
 
     viewport.addEventListener('pointerdown', (e) => {
-        press = armed || e.button !== 0 ? null : { x: e.clientX, y: e.clientY };
+        press = armed === 'brush' || e.button !== 0 ? null : { x: e.clientX, y: e.clientY };
     });
     viewport.addEventListener('pointerup', (e) => {
         if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) < PRESS_WITHIN) collapse();
@@ -573,24 +578,30 @@ function fitCircle(points) {
     return { cx: round(cx), cy: round(cy), r: round(r) };
 }
 
-let armed = false;
+let armed = null; // 'brush', 'highlighter' or null
 
-// The brush is in the expanded Thread's message box: a circle can be drawn only while one is expanded.
-function arm(on) {
-    armed = on && !!state.expandedId;
-    brush.setAttribute('aria-pressed', String(armed));
-    viewport.classList.toggle('armed', armed); // stops panning (pan-and-grid.js)
-    document.body.classList.toggle('freehand-drawing', armed);
+// The brush and the highlighter are in the expanded Thread's message box: they work only while one
+// is expanded, one tool at a time. The brush is put down after one circle; the highlighter stays on.
+function arm(tool) {
+    armed = state.expandedId ? tool : null;
+    const circling = armed === 'brush';
+    const highlighting = armed === 'highlighter';
+    brush.setAttribute('aria-pressed', String(circling));
+    highlighter.setAttribute('aria-pressed', String(highlighting));
+    viewport.classList.toggle('armed', circling); // stops panning (pan-and-grid.js)
+    document.body.classList.toggle('freehand-drawing', circling);
+    chatThread.classList.toggle('is-highlighting', highlighting);
 }
 
-brush.addEventListener('click', () => arm(!armed));
+brush.addEventListener('click', () => arm(armed === 'brush' ? null : 'brush'));
+highlighter.addEventListener('click', () => arm(armed === 'highlighter' ? null : 'highlighter'));
 
 (function drawing() {
     let points = null;
     let trail = null;
 
     marksSvg.addEventListener('pointerdown', (e) => {
-        if (!armed) return;
+        if (armed !== 'brush') return;
         e.preventDefault();
         e.stopPropagation();
         marksSvg.setPointerCapture(e.pointerId);
@@ -613,7 +624,7 @@ brush.addEventListener('click', () => arm(!armed));
         points = trail = null;
         if (!state.expandedId) return; // signed out meanwhile
         drawn.set(circle.id, circle);
-        arm(false);
+        arm(null);
         putInMessage(circle.id);
         threadMessages.confirm('The circle is in your message. Delete it there to remove it.');
     });
@@ -755,7 +766,7 @@ function makeMarkDraggable(el, id) {
     let ghost = null;
 
     el.addEventListener('pointerdown', (e) => {
-        if (armed || e.button !== 0 || !state.expandedId) return;
+        if (armed === 'brush' || e.button !== 0 || !state.expandedId) return;
         e.preventDefault();
         e.stopPropagation(); // don't pan the canvas
         el.setPointerCapture(e.pointerId);
@@ -847,6 +858,10 @@ function keepDraft() {
         }
         el.contentEditable = 'false';
         el.removeAttribute('style');
+    }
+    // Words pasted in from a kept phrase are only words here.
+    for (const el of chatInput.querySelectorAll('.insight')) {
+        for (const name of ['class', 'style', 'data-insight-id']) el.removeAttribute(name);
     }
     drafts.write(state.expandedId, { text: readMessage(), marks: [...drawn.values()] });
     showDraftCircles();
@@ -1038,7 +1053,7 @@ async function send() {
     showAfterAdding();
 }
 
-// ---------- Insights: highlighting a phrase keeps it ----------
+// ---------- Insights: keeping a phrase, and removing it ----------
 
 // How many characters of a turn's text some of its rendering stands for.
 function textLength(node) {
@@ -1114,44 +1129,119 @@ function closeInsightMenu() {
     insightMenu.hidden = true;
 }
 
-(function highlighting() {
-    let selecting = false;
-    let highlighted = false; // the click that ends a highlight is not a click on an Insight
+// What is selected, if it is in the expanded Thread's saved turns and reaches no further, or null.
+function selectedInTurns() {
+    const sel = window.getSelection();
+    const turns = shownTurns();
+    if (sel.isCollapsed || !sel.rangeCount || !turns.length) return null;
+    // Firefox can split a selection at each circle: take it from its first part to its last.
+    const selected = sel.getRangeAt(0).cloneRange();
+    const last = sel.getRangeAt(sel.rangeCount - 1);
+    selected.setEnd(last.endContainer, last.endOffset);
+
+    const all = document.createRange();
+    all.setStartBefore(turns[0].li);
+    all.setEndAfter(turns.at(-1).li);
+    if (selected.compareBoundaryPoints(Range.START_TO_START, all) < 0) return null;
+    // A triple-click on the last turn selects up to the start of what follows it, and no words there.
+    const beyond = all.cloneRange();
+    beyond.collapse(false);
+    if (selected.compareBoundaryPoints(Range.END_TO_END, all) > 0) {
+        if (selected.comparePoint(beyond.endContainer, beyond.endOffset) !== 0) return null; // all of it is after the turns
+        beyond.setEnd(selected.endContainer, selected.endOffset);
+    }
+    return beyond.toString().trim() ? null : selected;
+}
+
+// The spans of the turns' text a selection covers, one for each turn it has words in.
+const spansOf = (selected) => shownTurns().map((shown) => spanIn(shown, selected)).filter(Boolean);
+
+// Keep the selected phrase, or say why it can't be kept.
+function keepSelected() {
+    const selected = selectedInTurns();
+    const spans = selected ? spansOf(selected) : [];
+    window.getSelection().removeAllRanges();
+    if (!spans.length) return;
+    if (spans.length > 1) threadMessages.error('Highlight words in one turn at a time.');
+    else if (spans[0].refused) threadMessages.error(spans[0].refused);
+    else keepInsight(spans[0]);
+}
+
+// "Keep as Insight" stands below the last line in view of a selection in the turns.
+function showKeepButton() {
+    const selected = selectedInTurns();
+    keepButton.hidden = !selected || !spansOf(selected).length;
+    if (keepButton.hidden) return;
+    const within = chatThread.getBoundingClientRect();
+    // Only words count: a range that ends at the start of a turn also has a box there.
+    const end = [...selected.getClientRects()].filter((box) => box.width && box.bottom > within.top && box.top < within.bottom).at(-1);
+    if (!end) {
+        keepButton.hidden = true;
+        return;
+    }
+    const { offsetWidth, offsetHeight } = keepButton;
+    const below = end.bottom + 4;
+    const left = Math.max(4, Math.min(end.right, window.innerWidth - offsetWidth - 4));
+    const top = below + offsetHeight <= window.innerHeight ? below : end.top - offsetHeight - 4;
+    Object.assign(keepButton.style, { left: `${left}px`, top: `${top}px` });
+}
+
+(function keeping() {
+    let pressing = false;
+    let selecting = false; // the press under way began in the turns
+    let atPress = null; // what was selected when it began
+    let justSelected = false; // the click that ends a selection is not a click on an Insight
     let menuInsight = null;
 
-    document.addEventListener('mousedown', (e) => {
-        selecting = e.button === 0 && !!e.target.closest('#chat-thread');
-        highlighted = false;
+    const isSame = (a, b) =>
+        a.startContainer === b.startContainer && a.startOffset === b.startOffset && a.endContainer === b.endContainer && a.endOffset === b.endOffset;
+
+    document.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 || keepButton.contains(e.target)) return;
+        pressing = true;
+        selecting = !!e.target.closest('#chat-thread');
+        justSelected = false;
+        keepButton.hidden = true;
+        // Not every press elsewhere makes the browser let go of a selection.
+        if (!selecting && selectedInTurns()) window.getSelection().removeAllRanges();
+        const sel = window.getSelection();
+        atPress = sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
+    }, true); // circles and bubbles stop a press from reaching the page
+
+    document.addEventListener('mouseup', (e) => {
+        if (e.button !== 0) return;
+        pressing = false;
+        const sel = window.getSelection();
+        // A press on words already selected selects nothing new, and lets go of them after this.
+        const isNew = selecting && !sel.isCollapsed && !(atPress && isSame(atPress, sel.getRangeAt(0)));
+        selecting = false;
+        justSelected = isNew;
+        if (isNew && armed === 'highlighter') keepSelected();
+        else showKeepButton();
     });
 
-    document.addEventListener('mouseup', () => {
-        if (!selecting) return;
-        selecting = false;
-        const sel = window.getSelection();
-        if (sel.isCollapsed || !sel.rangeCount) return;
-        highlighted = true;
-        // Firefox can split a selection at each circle: take it from its first part to its last.
-        const selected = sel.getRangeAt(0).cloneRange();
-        const last = sel.getRangeAt(sel.rangeCount - 1);
-        selected.setEnd(last.endContainer, last.endOffset);
-        const spans = shownTurns().map((shown) => spanIn(shown, selected)).filter(Boolean);
-        sel.removeAllRanges();
-        if (!spans.length) return;
-        if (spans.length > 1) {
-            threadMessages.error('Highlight words in one turn at a time.');
-            return;
-        }
-        const [span] = spans;
-        if (span.refused) {
-            threadMessages.error(span.refused);
-            return;
-        }
-        keepInsight(span);
+    // Some presses have no mouseup: on a circle, on a scrollbar, or dragging selected words.
+    const released = () => {
+        pressing = false;
+        showKeepButton();
+    };
+    for (const end of ['pointerup', 'dragend']) document.addEventListener(end, released, true);
+    document.addEventListener('pointermove', (e) => pressing && !e.buttons && released(), true);
+
+    document.addEventListener('selectionchange', () => {
+        if (!pressing) showKeepButton();
     });
+    chatThread.addEventListener('scroll', () => {
+        if (!pressing) showKeepButton();
+    });
+    window.addEventListener('resize', showKeepButton);
+
+    keepButton.addEventListener('mousedown', (e) => e.preventDefault()); // the selection stays
+    keepButton.addEventListener('click', keepSelected);
 
     document.addEventListener('click', (e) => {
         const insight = state.insights.get(e.target.closest('.insight')?.dataset.insightId);
-        if (!insight || insight.saving || highlighted || e.target.closest('.inline-mark')) return;
+        if (!insight || insight.saving || justSelected || e.target.closest('.inline-mark')) return;
         menuInsight = insight;
         insightMenu.style.left = `${e.clientX + 4}px`;
         insightMenu.style.top = `${e.clientY + 4}px`;

@@ -101,6 +101,10 @@
                                     <span class="material-symbols-outlined" aria-hidden="true">brush</span>
                                     <span class="tooltip--text">Circle a place on the Artefact</span>
                                 </button>
+                                <button type="button" id="highlighter" class="tool" aria-label="Keep phrases as Insights" aria-pressed="false">
+                                    <span class="material-symbols-outlined" aria-hidden="true">ink_highlighter</span>
+                                    <span class="tooltip--text">Keep phrases as Insights</span>
+                                </button>
                                 <button type="button" id="send" class="tool" aria-label="Send" disabled>
                                     <span class="material-symbols-outlined" aria-hidden="true">arrow_upward</span>
                                     <span class="tooltip--text">Send (Enter)</span>
@@ -139,6 +143,9 @@
             <section id="timeline" aria-label="Timeline" hidden></section>
         </section>
     </main>
+
+    <!-- Shown beside a phrase selected in a turn (conversation.js) -->
+    <button type="button" id="keep-insight" hidden>Keep as Insight</button>
 
     <!-- Shown on clicking an Insight (conversation.js) -->
     <menu id="insight-menu" hidden>

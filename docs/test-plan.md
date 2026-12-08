@@ -98,7 +98,7 @@ Both run in `npm test`, with no Supabase project and no model spend. The saving 
   - Timeline (12): each turn says when it was said, in the opened Thread and the Artefact's others. Everything else about the Timeline happens in the page.
   - Anatomy disagreements (13): the tester's reading of a reads-as or open piece, or of a join with one, replaces fCrit's in every Thread, the newest winning, with fCrit's original still stored. A plain piece, or a join of two, is a dispute until fCrit accepts the same claim in a later message with the tester's own circle; coming back to fCrit's reading ends it. Joins stay two-way. The tester's own name sits beside the conventional one, and another piece's name isn't taken as theirs. None of it reaches the page, and a reply that breaks the turn contract saves none of it.
 
-The page's own rules that need no browser also run in `npm test`: each Thread's draft (`drafts.test.mjs`, tickets 14 and 16) and the Timeline's windows (`timeline-window.test.mjs`, ticket 15: today only, the last two sittings, what adding does, a Thread started in the window).
+The page's own rules that need no browser also run in `npm test`: when a message fades or clears (`messages.test.mjs`, ticket 17), each Thread's draft (`drafts.test.mjs`, tickets 14 and 16) and the Timeline's windows (`timeline-window.test.mjs`, ticket 15: today only, the last two sittings, what adding does, a Thread started in the window).
 
 A **Draft**'s rules, from the first keystroke until the message is saved as a turn, live in `client/drafts.mjs`. The page says what happened (`write`, `send`, `saved`, `notSaved`, `loaded`) and asks what to show. `client/drafts.test.mjs` runs them against a stand-in for the browser's storage:
 
@@ -125,11 +125,11 @@ The interface is checked by Val in the browser:
 
 - `npm run dev:offline` runs the whole page with no Supabase project and the free stand-in model. A local Supabase stand-in (`scripts/stand-in-supabase.mjs`) runs the real migrations in PGlite. Sign in as ann@example.com or ben@example.com with the code 123456; any other email is refused as uninvited. Nothing is kept after it stops.
 - `npm run dev:stand-in` uses the Supabase project in `.env` with the stand-in model; `npm run dev` uses the real model.
-- The Artefact list across the top of the Insight Canvas holds placeholder tiles, most recently used first, labelled with the day each was last used, with the open one highlighted. Clicking a tile opens that Artefact; with an unsent message, or while fCrit is answering, it says why it waits instead. The toggle collapses the list to its button.
-- Highlighting a phrase in a turn keeps it at once, coloured by who wrote it, and it is there after a reload. Clicking it offers to remove it.
+- The Artefact list in the rail down the left edge holds placeholder tiles, most recently used first, labelled with the day each was last used, with the open one highlighted. Clicking a tile opens that Artefact; while fCrit is answering, it says why it waits instead. The toggle collapses the list to its button.
+- A phrase kept from a turn is coloured by who wrote it, and is there after a reload. Clicking it offers to remove it. Selecting words keeps nothing by itself (19, below).
 - Hovering a turn or an Insight lights up every circle of the turn, both those it made and those it references, and draws one Pointer to each; at rest there are none. Hovering one inline circle makes that one stand out.
-- The Insight Canvas fills the screen, with the logo and tutorial button at its top-left. Each Thread is a bubble on it, listing its Insights, with Pointers on hover. A dragged bubble is where it was left after a reload. "New Thread" starts another, expanded.
-- Threads live in their bubbles (14). "Expand" shows a Thread's whole conversation and a message box at the right edge, from below the top controls to just above the Timeline, with a dashed outline where its bubble rests. It stays put while the canvas pans, can be dragged by its title bar, and the next Thread expanded appears in the same place. "Collapse", a press on the canvas, and expanding another Thread each send it back; panning, circling and dragging a circle don't. A message sent from it gets fCrit's reply there, also if it was collapsed and expanded again meanwhile. Keeping a phrase, Pointers on hover and dragging a sent circle into the message work in it.
+- The Insight Canvas fills the screen. Each Thread is a bubble on it, listing its Insights, with Pointers on hover. A dragged bubble is where it was left after a reload. "New Thread" (the tray's button) starts another, expanded.
+- Threads live in their bubbles (14). "Expand" shows a Thread's whole conversation and a message box at the right edge, from below the corner's buttons to just above the Timeline, with a dashed outline where its bubble rests. It stays put while the canvas pans, can be dragged by its title bar, and the next Thread expanded appears in the same place. "Collapse", a press on the canvas, and expanding another Thread each send it back; panning, circling and dragging a circle don't. A message sent from it gets fCrit's reply there, also if it was collapsed and expanded again meanwhile. Keeping a phrase, Pointers on hover and dragging a sent circle into the message work in it.
 - Coming back shows every Thread collapsed, with "last talked in" on the right one. A new Artefact starts with its Thread expanded.
 - The brush is in the expanded Thread's message box only. A draft (the message and its circles) leaves the photo on collapse and returns on expanding that Thread, also after a reload; its bubble says "unsent message" meanwhile, and another Thread has its own draft or none. "Sign out" clears the drafts (`fcrit:drafts` in the browser's local storage). Reloading while "fCrit is looking…" shows the sent turn once and leaves the message box empty. Collapsing the Thread while fCrit is looking, then expanding it, shows the reply. At the daily limit the message comes back in the box.
 - A new circle goes into the message at once (16):
@@ -141,7 +141,38 @@ The interface is checked by Val in the browser:
   - Draw, collapse the Thread, expand it: the ◯, the space after it and the circle are all back. The same after a reload.
   - A message that is only a ◯ is saved as a turn.
   - A circle drawn while fCrit is looking stays in the box after the reply.
-  - The four texts: the empty message box, the status line after a photo is added and after a circle is drawn, and the tutorial step "Circle a place as you write".
+  - The four texts: the empty message box, the messages after a photo is added (under Upload) and after a circle is drawn (above the message box), and the tutorial step "Circle a place as you write".
+- Controls sit with what they act on (17):
+  - Signed in with no Artefacts: the rail shows the logo, Upload and the hint. There is no list, no tray and no Timeline.
+  - After an upload, the list and the tray appear, and the new Artefact is the first tile.
+  - With more Artefacts than fit, the list scrolls and Upload stays put. Folding the list leaves Upload where it was.
+  - Folding the Timeline lengthens the list and lowers the tray.
+  - "New Thread" expands a Thread, and the tray slides left. Collapsing slides it back. On a narrow window the tray and the expanded Thread don't overlap.
+  - A click on a bubble's title expands it. A drag moves it. A click on one of its Insights opens the menu.
+  - Expand and Collapse are at the top-right of their frames and show a tooltip.
+  - The account menu shows the email and "Sign out", closes on a press elsewhere or Escape, and "Sign out" clears the page.
+  - An upload error shows under Upload. "Wait for fCrit to finish, then start another Thread." shows above the tray. "The circle is in your message…" shows above the message box, and fades. An error stays until the next act in that place.
+  - The Tab key reaches every one of these controls.
+- The message box has a strip of tools, with Send (18):
+  - The strip is inside the message box's border, and long text scrolls above it without running under the buttons.
+  - Send is greyed in an empty box, live after a letter or a ◯, and greyed again once the box is emptied.
+  - Pressing Send sends the message, as Enter does. Shift+Enter makes a new line.
+  - Send is greyed while fCrit is replying, and live again after the reply if the box has a message.
+  - The Tab key goes from the text to the brush, the highlighter and Send. Space on the brush arms it.
+  - Drawing a circle with the brush works as before, and the brush disarms. A sent circle dropped on the strip goes into the message.
+  - A draft still comes back on expanding and after a reload.
+- Keeping an Insight is deliberate (19):
+  - With the highlighter off, selecting a phrase keeps nothing, and Ctrl+C copies it.
+  - "Keep as Insight" appears beside the selection, in the user's turn and in fCrit's, and after a double-click on a word.
+  - Pressing it keeps the phrase: it is highlighted in the turn, listed on the bubble, and still there after a reload.
+  - A press elsewhere removes "Keep as Insight" and keeps nothing.
+  - A selection in the message box shows no "Keep as Insight".
+  - With the highlighter on, three phrases selected one after another are all kept, and the highlighter is still on.
+  - Pressing the highlighter again turns it off, and the next selection keeps nothing.
+  - Arming the brush turns the highlighter off. Arming the highlighter turns the brush off. Collapsing the Thread turns off whichever was on.
+  - A phrase that overlaps a kept one is refused with "Some of those words are already kept.", both ways.
+  - Clicking a kept Insight still opens "Remove this Insight", with the highlighter on or off.
+  - The tutorial step "Keep a phrase as an Insight" covers both ways.
 - The Timeline along the bottom of the Insight Canvas has a bar for each day with activity. Clicking a month, dragging across a stretch or dragging an edge narrows the Insight Canvas to what was made or returned to then. It needs an Artefact used on several days.
 - The Timeline folds to a thin bar and opens again with the same window (15). The bar names the window in both states ("Everything", "Today only", "Last 2 sittings", or a range) and carries "Today only" and "Show everything". "Today only" with nothing done today shows the bare Artefact; a Thread started then is shown, and a turn sent in it stays in view. In a window that ends before today, sending, keeping an Insight or starting a Thread returns to everything. Coming back to an Artefact with three or more sittings starts folded on "Last 2 sittings", and a turn sent then stays in view; with one or two sittings it shows everything.
 - With the stand-in model, a message containing "bad tag" or "bad json" shows the error.

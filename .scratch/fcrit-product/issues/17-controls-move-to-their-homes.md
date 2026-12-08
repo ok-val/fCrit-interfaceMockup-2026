@@ -107,3 +107,10 @@ Notes for whoever builds it:
 - **The expanded Thread's top edge** is tied today to the height of the top-left controls. That tie goes.
 - **The Artefact list is horizontal today.** Its tiles are placeholders; this ticket does not change what a tile shows.
 - **Not checked in the prototype:** panning, dragging bubbles, and anything on the server. Its interactions were not clicked through in a browser.
+
+**2026-12-08 (agent):** Built. Every row above was checked in headless Chromium against `npm run dev:offline`; Val's own look is still to come. Decided while building:
+
+- **"New Thread" is filled dark.** The prototype had it white, like Upload, but the ticket makes it the most prominent control on screen.
+- **A dragged Thread** sends the tray to the wider of the two spaces beside it, and can't be dragged over the corner's buttons.
+- **On a narrow window** the expanded Thread gets narrower (down to 220px), so the tray fits beside it. Below about 480px they can still overlap.
+- **A message the server refused** still shows as an error in the conversation, as before. Only "Wait for fCrit to finish, then send your message." moved above the message box.

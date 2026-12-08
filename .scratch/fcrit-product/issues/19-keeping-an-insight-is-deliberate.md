@@ -67,3 +67,12 @@ Notes for whoever builds it:
 
 - **Not in scope:** how an Insight reads when its phrase runs across a circle. That is open: see `open-questions.md`, under ticket 10.
 - **Not in scope:** the server and the migrations. What is saved for an Insight does not change.
+
+**2026-12-08 (agent):** Built. The rows above were checked in headless Chromium against the offline stand-in; Val's own look is still to come. Decided while building:
+
+- **Copying with the highlighter on:** the table says both that copying works and that the selection is cleared after keeping. The selection is cleared, so to copy a phrase the user turns the highlighter off.
+- **A selection that spans two turns** still shows "Keep as Insight". Pressing it gives today's refusal.
+- **A selection made with the keyboard** is never kept at once. It shows "Keep as Insight", also while the highlighter is on.
+- **Dragging out of the turns with the highlighter on** keeps nothing if the selection reaches other text. Before, the part inside the turn was kept.
+- **A kept phrase pasted into the message box** is plain words there.
+- **The brush's tooltip** shows past the highlighter, so it doesn't cover it.

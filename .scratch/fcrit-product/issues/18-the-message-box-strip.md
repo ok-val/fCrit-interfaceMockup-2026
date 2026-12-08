@@ -46,3 +46,12 @@ Checked by hand in `npm run dev:stand-in`:
 - **Where the brush lives.** Moving it to the bottom tray, beside "New Thread", was turned down. A circle can be drawn only while a Thread is expanded and it lands in the message, so the brush is part of writing a turn. In the tray it would be dead on arrival, and far from the box its circle goes into.
 - **Its size.** Val found it too small and easy to miss, and was wary of a bigger brush making the box taller with wasted room. The strip keeps the place Val said felt right, on the bottom edge of the box, in room the box already keeps.
 - **Send.** Added because the most frequent act in a Thread had no visible control. Its greyed state also shows when a message can't be sent.
+
+**2026-12-08 (agent):** Built. Every row above was checked in headless Chromium against `npm run dev:offline`; Val's own look is still to come. Decided while building:
+
+- **Send is also greyed while fCrit is at work on something else** (a photo being uploaded, a Thread being started), because Enter is refused then too.
+- **After a press on Send,** the caret is back in the text, so writing carries on.
+- **The strip counts as the message box:** a circle dropped on it goes into the message, and a press between its buttons puts the caret in the text.
+- **The tooltips** show beside their buttons, inside the strip.
+
+Found, not changed: a ◯ drawn as the first thing in an untouched box takes one Backspace too many to delete in Chromium. It did before this ticket too.

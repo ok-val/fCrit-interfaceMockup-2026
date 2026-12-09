@@ -149,8 +149,12 @@ test("a tester with no Artefacts gets an empty list", async () => {
 
 // ---------- the Artefact list's tiles ----------
 
-/** A thumbnail from the list (base64 JPEG), as the image it decodes to. */
-const decode = async (thumbnail) => sharp(Buffer.from(thumbnail, "base64")).metadata();
+/** A thumbnail from the list (a JPEG data URL, ready for an img's src), as the image it decodes to. */
+const decode = async (thumbnail) => {
+  const prefix = "data:image/jpeg;base64,";
+  assert.ok(thumbnail.startsWith(prefix), thumbnail.slice(0, 40));
+  return sharp(Buffer.from(thumbnail.slice(prefix.length), "base64")).metadata();
+};
 
 test("each Artefact in the list comes with a JPEG thumbnail 160 px on its long edge, at the photo's own proportions", async () => {
   const store = storeFor(await invite(db));

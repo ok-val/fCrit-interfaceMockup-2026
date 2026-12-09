@@ -251,7 +251,7 @@ function showArtefactList(artefacts) {
             open.setAttribute('aria-label', `Open ${a.name}`);
             if (a.thumbnail) {
                 const img = document.createElement('img');
-                img.src = `data:image/jpeg;base64,${a.thumbnail}`;
+                img.src = a.thumbnail; // a data URL
                 img.alt = '';
                 img.draggable = false;
                 open.appendChild(img);

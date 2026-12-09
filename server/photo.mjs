@@ -24,7 +24,7 @@ export async function normalisePhoto(input) {
 }
 
 // The Artefact list's tiles show each photo this size, on its long edge.
-export const THUMBNAIL_EDGE = 160;
+const THUMBNAIL_EDGE = 160;
 
 /**
  * A normalised photo's thumbnail for the Artefact list, at the photo's own proportions.
@@ -42,5 +42,13 @@ export async function makeThumbnail(data) {
  */
 export async function toPhoto(pipeline) {
   const { data, info } = await pipeline.jpeg({ quality: 88 }).toBuffer({ resolveWithObject: true });
-  return { data, b64: data.toString("base64"), mediaType: "image/jpeg", width: info.width, height: info.height };
+  return { data, b64: data.toString("base64"), mediaType: JPEG, width: info.width, height: info.height };
 }
+
+const JPEG = "image/jpeg";
+
+/**
+ * JPEG bytes as a data URL, ready for an img's src.
+ * @param {Buffer} data
+ */
+export const jpegDataUrl = (data) => `data:${JPEG};base64,${data.toString("base64")}`;

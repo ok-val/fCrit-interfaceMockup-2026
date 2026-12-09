@@ -4,7 +4,7 @@
 // an unsigned request is refused, and row-level security keeps each designer to their own work.
 // The page gets a Thread as a ThreadView: never the Anatomy, which stays on the server.
 
-import { makeThumbnail, normalisePhoto } from "./photo.mjs";
+import { jpegDataUrl, makeThumbnail, normalisePhoto } from "./photo.mjs";
 import { readAnatomy } from "./anatomy.mjs";
 import { runTurn, boxToCircle } from "./engine.mjs";
 import { markIds, renameMarks } from "../shared/turn-text.mjs";
@@ -96,7 +96,7 @@ export async function createArtefact(client, store, bytes) {
  * @param {ReturnType<typeof import("./store.mjs").createStore>} store
  * @returns {Promise<{ status: number, body: { artefacts: Array<{ artefactId: string, threadId: string,
  *   lastUsed: string, name: string, thumbnail: string | null }> } }>}
- *   lastUsed: an ISO time, the latest turn or else the upload; thumbnail: a base64 JPEG
+ *   lastUsed: an ISO time, the latest turn or else the upload; thumbnail: a JPEG data URL, ready for an img's src
  */
 export async function listArtefacts(store) {
   if (!(await store.userId())) return UNSIGNED;
@@ -107,7 +107,7 @@ export async function listArtefacts(store) {
       threadId,
       lastUsed: lastUsed.toISOString(),
       name: name ?? untitled(kind),
-      thumbnail: (await thumbnailOf(store, artefactId))?.toString("base64") ?? null,
+      thumbnail: await thumbnailOf(store, artefactId).then((jpeg) => (jpeg ? jpegDataUrl(jpeg) : null)),
     })),
   );
   return { status: 200, body: { artefacts } };

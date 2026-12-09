@@ -8,7 +8,7 @@ import http from "node:http";
 import { spawn } from "node:child_process";
 import { createTestDb, invite, testTransport } from "../server/testing/test-db.mjs";
 
-const PORT = 54399;
+const PORT = Number(process.env.STAND_IN_PORT ?? 54399); // another port, if two run at once
 const db = await createTestDb();
 const users = new Map();
 for (const email of ["ann@example.com", "ben@example.com"]) users.set(email, await invite(db, email));
@@ -71,7 +71,13 @@ http
           await t.putPhoto(obj[1], raw);
           return json(200, { Key: `photos/${obj[1]}` });
         }
-        const data = await t.getPhoto(obj[1]);
+        let data;
+        try {
+          data = await t.getPhoto(obj[1]);
+        } catch (err) {
+          if (err.notFound) return json(404, { statusCode: "404", error: "not_found", message: "Object not found" });
+          throw err;
+        }
         res.writeHead(200, { "Content-Type": "image/jpeg" });
         return res.end(data);
       }

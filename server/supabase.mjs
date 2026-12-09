@@ -25,6 +25,8 @@ export function supabaseTransport({ url, key, token }) {
   const fail = (what, error) => {
     throw new Error(`${what}: ${error.message}`);
   };
+  // Storage answers a missing object with 404, or with 400 and a statusCode of "404" in the body.
+  const missing = (error) => error.status === 404 || String(error.statusCode) === "404";
   let user;
   return {
     async userId() {
@@ -44,6 +46,7 @@ export function supabaseTransport({ url, key, token }) {
     },
     async getPhoto(path) {
       const { data, error } = await sb.storage.from("photos").download(path);
+      if (error && missing(error)) throw Object.assign(new Error(`No photo at ${path}`), { notFound: true });
       if (error) fail("reading the photo", error);
       return Buffer.from(await data.arrayBuffer());
     },

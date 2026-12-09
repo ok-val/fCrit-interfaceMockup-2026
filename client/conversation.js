@@ -22,6 +22,7 @@ import { createThreadPanel } from './thread-panel.js';
 import { createTimeline } from './timeline.js';
 import { activityByDay, afterAdding, arrivalWindow, dayOf, madeOrReturnedTo, settle } from './timeline-window.mjs';
 import { NO_WORDS, markIds, pieces, spanToKeep, typedText } from '../shared/turn-text.mjs';
+import { NAME_MAX_LENGTH, checkName } from '../shared/artefact-name.mjs';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const DISPLAY_LONG_EDGE = 640; // px on the Insight Canvas, at no zoom
@@ -224,23 +225,98 @@ function pickArtefact({ artefactId, threadId }) {
     openSaved(threadId); // an unsent message waits in its Thread's draft
 }
 
-// The tiles are placeholders until the list's visual design is settled.
+// While a name is being edited the list isn't redrawn, so the edit isn't lost; the newest list
+// waits here and is shown when the edit ends.
+let editingName = false;
+let waitingList = null;
+
+// Each tile: the Artefact's thumbnail, at its own proportions, and its name below it. A click on
+// the name edits it; a click anywhere else on the tile opens the Artefact.
 function showArtefactList(artefacts) {
+    if (editingName) {
+        waitingList = artefacts;
+        return;
+    }
     listTiles.replaceChildren(
         ...artefacts.map((a) => {
             const li = document.createElement('li');
-            const tile = document.createElement('button');
-            tile.type = 'button';
-            tile.className = 'artefact-list--tile';
-            tile.textContent = dayLabel(a.lastUsed);
-            tile.title = `Last used ${new Date(a.lastUsed).toLocaleString()}`;
-            if (a.artefactId === state.artefactId) tile.setAttribute('aria-current', 'true');
-            tile.addEventListener('click', () => pickArtefact(a));
-            li.appendChild(tile);
+            li.className = 'artefact-list--tile';
+            if (a.artefactId === state.artefactId) li.setAttribute('aria-current', 'true');
+            li.addEventListener('click', (e) => {
+                if (!e.target.closest('.artefact-list--name')) pickArtefact(a);
+            });
+            const open = document.createElement('button');
+            open.type = 'button';
+            open.className = 'artefact-list--open';
+            open.setAttribute('aria-label', `Open ${a.name}`);
+            if (a.thumbnail) {
+                const img = document.createElement('img');
+                img.src = a.thumbnail; // a data URL
+                img.alt = '';
+                img.draggable = false;
+                open.appendChild(img);
+            }
+            li.append(open, nameButton(a));
             return li;
         }),
     );
     artefactList.hidden = artefacts.length === 0;
+}
+
+// A tile's name, which edits in place: Enter or clicking away saves it, Escape puts the old one
+// back, and so does a name that is empty after trimming.
+function nameButton(a) {
+    const name = document.createElement('button');
+    name.type = 'button';
+    name.className = 'artefact-list--name';
+    name.textContent = a.name;
+    name.title = 'Rename';
+    name.addEventListener('click', () => {
+        const input = document.createElement('input');
+        input.className = 'artefact-list--name';
+        input.value = a.name;
+        input.maxLength = NAME_MAX_LENGTH;
+        input.setAttribute('aria-label', 'Name of the Artefact');
+        let done = false;
+        const finish = (save) => {
+            if (done) return;
+            done = true;
+            const wanted = checkName(input.value).name;
+            if (save && wanted && wanted !== a.name) {
+                renameArtefact(a, wanted, name);
+                name.textContent = wanted;
+            }
+            input.replaceWith(name);
+            editingName = false;
+            if (waitingList) showArtefactList(waitingList.map((w) => (w.artefactId === a.artefactId ? { ...w, name: a.name } : w)));
+            waitingList = null;
+        };
+        input.addEventListener('keydown', (e) => {
+            e.stopPropagation(); // Escape here closes nothing else
+            if (e.key === 'Enter') finish(true);
+            if (e.key === 'Escape') finish(false);
+        });
+        input.addEventListener('blur', () => finish(true));
+        editingName = true;
+        name.replaceWith(input);
+        input.focus();
+        input.select();
+    });
+    return name;
+}
+
+// Save a name; if it can't be saved, the old one comes back. The reason is given when it is one
+// in plain words (a refused name, no connection), not a fault on the server, such as a database
+// not yet migrated for names.
+async function renameArtefact(a, wanted, button) {
+    const before = a.name;
+    a.name = wanted;
+    const res = await callServer('PUT', '/api/artefact', JSON.stringify({ artefactId: a.artefactId, name: wanted }), { 'Content-Type': 'application/json' });
+    if (res.ok) return;
+    a.name = before;
+    button.textContent = before;
+    railMessages.error(res.status >= 500 ? 'The name could not be saved.' : `The name could not be saved. ${res.error}`);
+    refreshArtefactList();
 }
 
 async function refreshArtefactList() {

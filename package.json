@@ -2,11 +2,20 @@
   "name": "interfacedesign-2026",
   "version": "1.0.0",
   "description": "",
-  "main": "script.js",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "anatomy": "node --env-file=.env scripts/anatomy-pass.mjs",
+    "snapshot": "node scripts/snapshot.mjs",
+    "snapshot-check": "node --env-file-if-exists=.env scripts/snapshot-check.mjs",
+    "scenarios": "node --env-file-if-exists=.env scripts/engine-scenarios.mjs",
+    "recall": "node --env-file-if-exists=.env scripts/recall-test.mjs",
+    "test": "node --test \"{client,server,shared,scripts}/**/*.test.mjs\"",
+    "check": "npm run build && npm test",
+    "prepare": "git config core.hooksPath .githooks || true",
+    "dev:stand-in": "vite --mode stand-in",
+    "dev:offline": "node scripts/stand-in-supabase.mjs"
   },
   "repository": {
     "type": "git",
@@ -21,7 +30,14 @@
   },
   "homepage": "https://github.com/ok-val/fCrit-interfaceMockup-2026#readme",
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
     "vercel": "^56.3.2",
     "vite": "^8.1.5"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "@supabase/supabase-js": "^2.120.0",
+    "sharp": "^0.35.6",
+    "zod": "^4.6.7"
   }
 }

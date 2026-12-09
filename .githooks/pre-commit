@@ -1,0 +1,3 @@
+#!/bin/sh
+# Runs the build and the tests; a failing check blocks the commit.
+npm run check

@@ -1,0 +1,1406 @@
+/* Start of reset */
+/* 1. Use a more-intuitive box-sizing model */
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+/* 2. Remove default margin */
+*:not(dialog) {
+    margin: 0;
+}
+
+/* 3. Enable keyword animations */
+@media (prefers-reduced-motion: no-preference) {
+    html {
+        interpolate-size: allow-keywords;
+    }
+}
+
+body {
+    /* 4. Increase line-height */
+    line-height: 1.5;
+    line-height: calc(1em + 0.5rem);
+    /* 5. Improve text rendering */
+    -webkit-font-smoothing: antialiased;
+}
+
+/* 6. Improve media defaults */
+img,
+picture,
+video,
+canvas,
+svg {
+    display: block;
+    max-width: 100%;
+}
+
+/* 7. Inherit fonts for form controls */
+input,
+button,
+textarea,
+select {
+    font: inherit;
+}
+
+/* 8. Avoid text overflows */
+p,
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+    overflow-wrap: break-word;
+}
+
+/* 9. Improve line wrapping */
+p {
+    text-wrap: pretty;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+    text-wrap: balance;
+}
+
+/* 10. Create a root stacking context */
+#root,
+#__next {
+    isolation: isolate;
+}
+
+/* End of reset */
+
+
+
+:root {
+    --grid-gap: 4px;
+    --border-color: #bbb8b6;
+    --btn-hover-color: #ededed;
+    --border-radius: 6px;
+    --dialogue-padding: 8px 14px;
+    --canvas-width: 3000px;
+    --canvas-height: 3000px;
+    --bubble-width: 230px;
+    --rail-width: 156px;
+    --below-corner: 50px; /* 12 above its buttons, 30 of them, 8 below */
+    --ink: #6a655f;
+    --ink-dark: #4a4642;
+
+    --chat-thread-bg-color: #F5F4F0;
+    --root-bg-color: #EBE7DF;
+
+    /* Circle colours show who made the mark (matches the Canvas Snapshot's pink) */
+    --mark-user: #e0306f;
+    --mark-fcrit: #0f7f86;
+
+    font-size: 12px;
+    font-family: 'Inter', Helvetica, sans-serif;
+    background-color: var(--root-bg-color);
+}
+
+
+main {
+    height: 100vh;
+    padding: 6px;
+
+    display: grid;
+    gap: var(--grid-gap);
+    position: relative;
+
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+}
+
+#tutorial--dialog {
+    max-width: min(64ch, calc(100% - 32px));
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius);
+    padding: 28px;
+
+    background-color: var(--root-bg-color);
+    box-shadow: 1.5px 1.5px 8px rgba(82, 82, 82, 0.459);
+}
+
+#tutorial--dialog h1 {
+    font-size: 1.66rem;
+    color: #6a655f;
+    border-bottom: 1px solid var(--border-color);
+    padding: 1.33rem 0 0.66rem 0;
+}
+
+#tutorial--dialog p {
+    color: #6a655f;
+    padding-top: 0.66rem;
+    margin-bottom: 0.99rem;
+    font-weight: 500;
+}
+
+#tutorial--dialog .btn--panel {
+    /* border-top: 1px solid var(--border-color); */
+    padding-top: 0.33rem;
+
+    display: flex;
+    flex-direction: row;
+    justify-content: flex-start;
+    align-items: center;
+}
+
+button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    background-color: transparent;
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius);
+    padding: 0.33em 0.66em;
+
+    transition: background-color 100ms;
+}
+
+#tutorial--dialog button {
+    font-size: 1.33rem;
+}
+
+#tutorial--dialog .material-symbols-outlined {
+    padding-left: 8px;
+    color: grey;
+    /* color: white; */
+}
+
+#tutorial--dialog .btn--skip {
+    border: 0;
+    font-size: 1rem;
+    color: grey;
+    margin-left: 12px;
+}
+
+#tutorial--dialog .btn--skip:hover {
+    border: 0;
+    color: black;
+    text-decoration: underline;
+}
+
+#tutorial--dialog .btn--done {
+    border: 1px solid gray;
+    border-radius: var(--border-radius);
+    margin-left: 8px;
+    padding-left: 8px;
+    background-color: #629886;
+    color: whitesmoke;
+}
+
+#tutorial--dialog .btn--done:hover {
+    background-color: #50ad90;
+}
+
+#tutorial--dialog .btn--done .material-symbols-outlined {
+    color: whitesmoke;
+}
+
+#tutorial--dialog .btn--back:hover,
+#tutorial--dialog .btn--next:hover {
+    background-color: rgba(255, 255, 255, 0.618);
+}
+
+#tutorial--dialog button:disabled {
+    background-color: var(--border-color);
+}
+
+#tutorial--dialog button:disabled:hover {
+    background-color: var(--border-color);
+}
+
+#tutorial--dialog button:disabled .material-symbols-outlined {
+    color: transparent;
+}
+
+#tutorial--dialog .btn--back {
+    border-radius: var(--border-radius) 0 0 var(--border-radius);
+}
+
+#tutorial--dialog .btn--next {
+    border-radius: 0 var(--border-radius) var(--border-radius) 0;
+}
+
+#tutorial--dialog::backdrop {
+    background-color: rgba(125, 125, 125, 0.673);
+}
+
+/* The expanded Thread (thread-panel.js): on the screen, not the canvas, so it stays put while the
+   canvas pans. It starts at the right edge, from below the corner's buttons to just above the
+   Timeline; once dragged, its left and top are set on it. On a narrow window it leaves room for the
+   tray beside it. */
+
+#expanded-thread {
+    position: absolute;
+    top: var(--below-corner);
+    right: 12px;
+    bottom: 12px;
+    width: clamp(220px, 100% - var(--rail-width) - 120px, 380px);
+
+    display: flex;
+    flex-direction: column;
+
+    background-color: var(--chat-thread-bg-color);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    box-shadow: 2px 3px 16px rgba(82, 82, 82, 0.28);
+}
+
+#expanded-thread[hidden] {
+    display: none;
+}
+
+#expanded-thread--bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px 8px 14px;
+    border-bottom: 1px solid var(--border-color);
+
+    font-weight: 600;
+    color: #6a655f;
+    cursor: grab;
+    user-select: none;
+    touch-action: none;
+}
+
+#expanded-thread--title {
+    flex: 1;
+}
+
+#chat-thread {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    list-style-type: none;
+    padding: 12px;
+
+    display: flex;
+    gap: 8px;
+    flex-direction: column;
+}
+
+#chat-thread > li {
+    flex-shrink: 0;
+    padding: var(--dialogue-padding);
+    max-width: 92%;
+    overflow-wrap: anywhere;
+}
+
+#chat-thread > .turn--empty {
+    color: #9b9b9b;
+}
+
+/* The highlighter is on */
+#chat-thread.is-highlighting {
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M3 21l3-8 4 4z' fill='%23ffc83c' stroke='%232b2926'/%3E%3Cpath d='M6 13L16 3l5 5-11 9z' fill='white' stroke='%232b2926' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E") 3 21, crosshair;
+}
+
+/* Insights: kept phrases, coloured by who wrote the words */
+
+.insight {
+    color: inherit;
+    background-color: color-mix(in srgb, var(--insight-color) 20%, white);
+    border-radius: 4px;
+    padding: 1px 0; /* none at the sides: keeping a phrase doesn't shift the words after it */
+    cursor: pointer;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+}
+
+.insight:hover {
+    background-color: color-mix(in srgb, var(--insight-color) 34%, white);
+}
+
+.insight--user {
+    --insight-color: var(--mark-user);
+}
+
+.insight--fcrit {
+    --insight-color: var(--mark-fcrit);
+}
+
+#insight-menu,
+#keep-insight {
+    position: fixed;
+    background-color: white;
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius);
+    box-shadow: 1.5px 1.5px 8px rgba(82, 82, 82, 0.459);
+    z-index: 3;
+}
+
+#insight-menu {
+    padding: 4px;
+    list-style: none;
+}
+
+#insight-menu[hidden],
+#keep-insight[hidden] {
+    display: none;
+}
+
+#keep-insight {
+    cursor: pointer;
+}
+
+#insight-menu button {
+    border: 0;
+}
+
+#insight-menu button:hover,
+#keep-insight:hover {
+    background-color: var(--btn-hover-color);
+}
+
+/* Pointers: from hovered words to their circles, over the whole page (pointers.js) */
+
+#pointers {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 2;
+}
+
+#pointers path {
+    fill: none;
+    stroke: #6a655f;
+    stroke-width: 1.5px;
+}
+
+/* Tooltip text */
+
+/* A button's tooltip: below it and in from its right edge, since most sit at the right of something */
+button:is(:hover, :focus-visible) > .tooltip--text {
+    visibility: visible;
+    opacity: 1;
+}
+
+button > .tooltip--text {
+    top: calc(100% + 4px);
+    right: 0;
+    pointer-events: none;
+}
+
+/* The tray's message shows where its tooltip would */
+#tray-message:not(:empty) + .tray--tools .tooltip--text {
+    display: none;
+}
+
+#tray button > .tooltip--text {
+    top: auto;
+    right: 50%;
+    bottom: calc(100% + 10px);
+    transform: translateX(50%);
+}
+
+/* A tool's tooltip stays in the strip, beside it */
+.tool > .tooltip--text {
+    top: 50%;
+    right: auto;
+    left: calc(100% + 6px);
+    transform: translateY(-50%);
+}
+
+/* The brush's is past the highlighter */
+#freehand-toggle > .tooltip--text {
+    left: calc(100% + 46px);
+}
+
+#send > .tooltip--text {
+    right: calc(100% + 6px);
+    left: auto;
+}
+
+.tooltip--text {
+    visibility: hidden;
+    transition: opacity 400ms;
+    opacity: 0;
+
+    position: absolute;
+    font-size: 0.9em;
+    font-weight: 500;
+    padding: 0.08em 0.5em;
+
+    color: white;
+    background-color: #6a655f;
+    border-radius: 3px;
+
+    z-index: 1;
+
+    text-wrap: nowrap;
+}
+
+.turn--ai {
+    text-align: right;
+    align-self: flex-end;
+}
+
+.turn--user {
+    text-align: left;
+    background-color: #ffffff;
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius);
+
+    /* This resizes the border to surround the content */
+    align-self: flex-start;
+}
+
+/* Draggable ghost */
+
+.drag-ghost {
+    position: fixed;
+    pointer-events: none;
+
+    transform: rotate(-4deg);
+    transition: transform 100ms;
+
+    font-weight: 500;
+    max-width: 32ch;
+    line-height: 1.33em;
+
+    padding: 4px 10px;
+    border-radius: 10px;
+    box-shadow: 1.5px 1.5px 4px rgba(128, 128, 128, 0.459);
+
+    /* background-color: var(--border-color); */
+    /* border: grey dashed; */
+    /* color: black; */
+
+    transition: background-color 200ms;
+}
+
+/* User input */
+
+#window--chat-input {
+    padding: 0 12px 12px;
+}
+
+/* The message box: the text, which scrolls, and the strip of tools below it, in one frame */
+#message-box {
+    background-color: white;
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius);
+}
+
+#message-box:has(#chat-input:focus) {
+    outline: 2px solid var(--ink);
+    outline-offset: -1px;
+}
+
+#chat-input {
+    min-height: 44px;
+    max-height: 138px;
+    overflow-y: auto;
+    padding: 10px 14px 2px;
+    outline: none; /* it is round the whole frame */
+    white-space: pre-wrap; /* the space after a circle is kept, with the caret after it */
+}
+
+#chat-input:empty::before {
+    content: attr(data-placeholder);
+    color: #9b9b9b;
+}
+
+/* Words pasted in from a kept phrase (conversation.js) */
+#chat-input mark {
+    color: inherit;
+    background-color: transparent;
+}
+
+#message-box--strip {
+    display: flex;
+    gap: 4px;
+    padding: 2px 5px 5px;
+    cursor: text;
+}
+
+.material-symbols-outlined {
+    color: grey;
+    scale: 0.85;
+}
+
+.tool {
+    position: relative;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    background-color: white;
+    cursor: pointer;
+}
+
+.tool:hover {
+    background-color: var(--btn-hover-color);
+}
+
+.tool:active {
+    background-color: rgb(224, 224, 224);
+}
+
+.tool[aria-pressed="true"] {
+    background-color: var(--ink);
+}
+
+.tool[aria-pressed="true"] .material-symbols-outlined,
+#send .material-symbols-outlined {
+    color: white;
+}
+
+#send {
+    margin-left: auto; /* at the right end of the strip */
+    background-color: var(--ink-dark);
+    border-color: var(--ink-dark);
+}
+
+#send:hover {
+    background-color: #2b2926;
+}
+
+#send:disabled {
+    background-color: #d8d4cd;
+    border-color: #d8d4cd;
+    cursor: default;
+}
+
+/* Insight window config */
+
+#insight--conversation {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius);
+    background-color: white;
+}
+
+
+/* The stage: the Insight Canvas, with the controls and the expanded Thread over it */
+.stage {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    border-radius: var(--border-radius);
+}
+
+/* viewport panning config */
+.viewport {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    overflow: hidden;
+    cursor: grab;
+}
+
+.viewport.panning {
+    cursor: grabbing;
+}
+
+.world {
+    position: absolute;
+    /* Centred across the viewport before any panning. Its top doesn't follow the viewport's
+       height, so the Artefact stays put when the Timeline opens or folds. */
+    /* LATER: Could use a view marque feature */
+    top: calc(400px - var(--canvas-height) / 2);
+    left: calc(50% - var(--canvas-width) / 2);
+    width: var(--canvas-width);
+    height: var(--canvas-height);
+    /* setPointerCapture will handle this later in JS */
+    /* do not touch */
+    transform: translate(0px, 0px);
+}
+
+/* The Artefact: the photo with its circles on top, in the photo's own pixel frame (viewBox) */
+
+.artefact {
+    position: absolute;
+}
+
+.artefact[hidden] {
+    display: none;
+}
+
+.artefact img,
+.artefact svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+}
+
+.artefact svg {
+    overflow: visible;
+    pointer-events: none;
+}
+
+.viewport.armed .artefact svg {
+    pointer-events: all;
+    cursor: crosshair;
+}
+
+.mark circle {
+    fill: none;
+    vector-effect: non-scaling-stroke;
+}
+
+.mark--halo {
+    stroke: #ffffff;
+    stroke-opacity: 0.7;
+    stroke-width: 9px;
+    filter: blur(1.5px);
+}
+
+.mark--line {
+    stroke: var(--mark-color);
+    stroke-width: 3px;
+}
+
+.mark--hit {
+    stroke: transparent;
+    stroke-width: 18px;
+    pointer-events: stroke;
+    cursor: grab;
+}
+
+.mark--user {
+    --mark-color: var(--mark-user);
+}
+
+.mark--fcrit {
+    --mark-color: var(--mark-fcrit);
+}
+
+.mark--fcrit .mark--line {
+    stroke-dasharray: 8 5;
+}
+
+/* Drawn but not yet sent in a message */
+.mark.is-draft .mark--line {
+    stroke-opacity: 0.6;
+}
+
+/* Its turn is hovered */
+.mark.is-in-turn .mark--line {
+    stroke-width: 5px;
+}
+
+/* Its own inline circle is hovered: stands out among its turn's others */
+.mark.is-hot .mark--line {
+    stroke-width: 7px;
+}
+
+.mark.is-in-turn .mark--halo,
+.mark.is-hot .mark--halo {
+    stroke-opacity: 1;
+}
+
+/* Outside the Timeline's window: shown only while words about it are hovered */
+.mark.is-out:not(.is-in-turn, .is-hot) {
+    display: none;
+}
+
+.mark--trail {
+    fill: none;
+    stroke: var(--mark-user);
+    stroke-opacity: 0.5;
+    stroke-width: 4px;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+}
+
+/* Thread bubbles (bubbles.js), placed from the photo's top-left corner */
+
+#bubbles {
+    position: absolute;
+    top: 0;
+    left: 0;
+}
+
+.bubble {
+    position: absolute;
+    width: var(--bubble-width);
+    padding: 8px 10px 10px;
+    background-color: white;
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    box-shadow: 1.5px 1.5px 8px rgba(82, 82, 82, 0.2);
+    cursor: grab;
+    user-select: none;
+    touch-action: none;
+}
+
+/* Its Thread is expanded: a dashed outline marks where it rests, and the canvas is pressed through it */
+.bubble.is-expanded {
+    background-color: transparent;
+    border-style: dashed;
+    border-color: #6a655f;
+    box-shadow: none;
+    cursor: inherit;
+}
+
+.bubble.is-expanded > * {
+    visibility: hidden;
+}
+
+/* Outside the Timeline's window */
+.bubble.is-out {
+    visibility: hidden;
+}
+
+.bubble.is-dragged {
+    cursor: grabbing;
+    box-shadow: 1.5px 1.5px 12px rgba(82, 82, 82, 0.459);
+}
+
+/* While circling, the photo can be reached through the bubbles */
+.viewport.armed .bubble,
+.viewport.armed .bubble * {
+    pointer-events: none;
+}
+
+.viewport.armed .bubble {
+    opacity: 0.3;
+}
+
+.bubble--head {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-bottom: 6px;
+    font-size: 0.85em;
+    color: #6a655f;
+    cursor: pointer;
+}
+
+.bubble--title {
+    flex: 1;
+}
+
+.bubble--note {
+    margin: -4px 0 6px;
+    font-size: 0.85em;
+    color: #8a8580;
+}
+
+.bubble--insights {
+    display: flex;
+    padding: 0;
+    list-style: none;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+}
+
+.bubble--insights .insight {
+    padding: 1px 6px;
+    overflow-wrap: anywhere;
+}
+
+.bubble--empty {
+    color: #9b9b9b;
+}
+
+/* The Timeline (timeline.js): a bar naming the window in force, over a calendar strip that folds away */
+
+#timeline {
+    padding: 4px 24px;
+    border-top: 1px solid var(--border-color);
+    border-radius: 0 0 var(--border-radius) var(--border-radius);
+    background-color: var(--chat-thread-bg-color);
+    color: var(--ink);
+    user-select: none;
+}
+
+#timeline[hidden],
+.timeline--strip[hidden],
+.timeline--hint[hidden],
+.timeline--band[hidden] {
+    display: none;
+}
+
+.timeline--head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 28px;
+    font-size: 0.9em;
+}
+
+.timeline--label {
+    font-weight: 600;
+}
+
+.timeline--hint {
+    color: #9b9b9b;
+}
+
+/* "Today only" and "Show everything" sit at the right */
+.timeline--hint + .timeline--button {
+    margin-left: auto;
+}
+
+.timeline--button {
+    flex: none;
+    padding: 1px 8px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius);
+    background-color: white;
+    color: inherit;
+    cursor: pointer;
+}
+
+.timeline--button:hover:not(:disabled) {
+    background-color: var(--btn-hover-color);
+}
+
+.timeline--button:disabled {
+    color: #b5b1ac;
+    background-color: transparent;
+    cursor: default;
+}
+
+.timeline--strip {
+    position: relative;
+    height: 68px;
+    margin: 2px 0 6px;
+    background-color: white;
+    cursor: crosshair;
+    touch-action: none;
+}
+
+.timeline--month,
+.timeline--gap,
+.timeline--bar,
+.timeline--band,
+.timeline--edge {
+    position: absolute;
+}
+
+.timeline--month,
+.timeline--gap {
+    top: 0;
+    bottom: 0;
+    overflow: hidden;
+    border-right: 1px solid #eeeeee;
+}
+
+.timeline--month span {
+    position: absolute;
+    left: 6px;
+    bottom: 1px;
+    font-size: 0.85em;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.timeline--gap {
+    background: repeating-linear-gradient(135deg, #e6e2da 0 1px, transparent 1px 5px);
+    cursor: default;
+}
+
+/* --done: how much was done that day, against the busiest day */
+.timeline--bar {
+    bottom: 20px;
+    width: 6px;
+    height: calc(4px + 38px * var(--done));
+    transform: translateX(-50%);
+    border-radius: 2px 2px 0 0;
+    background-color: #c9c5bf;
+}
+
+.timeline--bar.is-in {
+    background-color: var(--ink);
+}
+
+.timeline--band {
+    top: 0;
+    bottom: 0;
+    background-color: rgba(106, 101, 95, 0.12);
+    pointer-events: none;
+}
+
+/* Each edge is held from just outside the window, so a one-day window has room for both */
+.timeline--edge {
+    top: 0;
+    bottom: 0;
+    width: 10px;
+    cursor: ew-resize;
+    pointer-events: auto;
+}
+
+.timeline--edge-start {
+    right: 100%;
+    border-right: 2px solid var(--ink);
+}
+
+.timeline--edge-end {
+    left: 100%;
+    border-left: 2px solid var(--ink);
+}
+
+/* Controls that share a look: a list is a borderless toggle with a chevron, and a control nested in
+   something else is small and quiet */
+
+.list-toggle {
+    flex: none;
+    gap: 2px;
+    padding: 0 4px 0 0;
+    border: 0;
+    color: var(--ink);
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.list-toggle:hover {
+    color: black;
+}
+
+.list-toggle .material-symbols-outlined {
+    font-size: 20px;
+    color: inherit;
+}
+
+.list-toggle[aria-expanded="false"] .material-symbols-outlined {
+    transform: rotate(-90deg);
+}
+
+.icon-button {
+    position: relative;
+    flex: none;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    cursor: pointer;
+}
+
+.icon-button:hover,
+.icon-button[aria-expanded="true"] {
+    background-color: var(--btn-hover-color);
+}
+
+.icon-button .material-symbols-outlined {
+    font-size: 18px;
+    color: var(--ink);
+}
+
+/* Messages (messages.mjs), each beside the control that caused it */
+
+.message {
+    flex: none;
+    font-size: 0.9em;
+    color: var(--ink);
+    background-color: rgba(255, 255, 255, 0.85);
+    padding: 2px 8px;
+    border-radius: var(--border-radius);
+    overflow-wrap: anywhere;
+}
+
+.message:empty {
+    display: none;
+}
+
+.message.is-error {
+    color: #b3261e;
+}
+
+.message.is-fading {
+    opacity: 0;
+    transition: opacity 400ms;
+}
+
+#tray-message {
+    text-align: center;
+}
+
+#thread-message {
+    margin: 0 12px 6px;
+    background-color: transparent;
+}
+
+/* The rail, down the left edge of the canvas: the logo, upload, and the Artefact list, which alone
+   scrolls and folds. The canvas is pressed through the empty part of it. */
+
+.rail {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    bottom: 12px;
+    width: var(--rail-width);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    pointer-events: none;
+}
+
+.rail > * {
+    pointer-events: auto;
+}
+
+#logo {
+    flex: none;
+    padding: 6px 10px;
+    color: grey;
+    background-color: var(--chat-thread-bg-color);
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius);
+}
+
+#logo h1 {
+    font-size: 2rem;
+    font-family: "Funnel Display", sans-serif;
+    font-optical-sizing: auto;
+    font-weight: 800;
+}
+
+#logo h4 {
+    font-size: 0.75rem;
+    line-height: 0.8rem;
+}
+
+#upload {
+    flex: none;
+    gap: 4px;
+    height: 40px;
+    font-weight: 600;
+    color: var(--ink-dark);
+    background-color: white;
+    border: 1.5px solid var(--ink-dark);
+    cursor: pointer;
+}
+
+#upload .material-symbols-outlined {
+    color: inherit;
+}
+
+#upload:hover {
+    background-color: var(--btn-hover-color);
+}
+
+#artefact-list {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    min-height: 0;
+}
+
+#artefact-list[hidden],
+#artefact-list--list[hidden] {
+    display: none;
+}
+
+/* This toggle sits on the canvas, so it needs a ground to be read on */
+#artefact-list--toggle {
+    background-color: rgba(255, 255, 255, 0.85);
+}
+
+#artefact-list--list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
+    min-height: 0;
+    padding: 0 4px 0 0;
+    list-style: none;
+    overflow-y: auto;
+}
+
+/* The Artefact list's placeholder tiles */
+
+.artefact-list--tile {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    width: 100%;
+    height: 64px;
+    padding: 4px;
+    font: inherit;
+    font-size: 0.75em;
+    color: var(--ink);
+    background-color: #f1efed;
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius);
+    cursor: pointer;
+}
+
+.artefact-list--tile:hover {
+    background-color: var(--btn-hover-color);
+}
+
+.artefact-list--tile[aria-current="true"] {
+    border: 2px solid var(--ink);
+    color: #2b2926;
+}
+
+/* The tray: the canvas tools, at the bottom of the space the rail and the expanded Thread leave free
+   (--free-left and --free-right, thread-panel.js) */
+
+#tray {
+    position: absolute;
+    left: var(--free-left);
+    right: var(--free-right);
+    bottom: 12px;
+    padding: 0 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    pointer-events: none;
+}
+
+#tray[hidden] {
+    display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    #tray {
+        transition: left 200ms, right 200ms;
+    }
+}
+
+.tray--tools {
+    padding: 6px;
+    background-color: var(--chat-thread-bg-color);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    box-shadow: 0 4px 14px rgba(82, 82, 82, 0.28);
+    pointer-events: auto;
+}
+
+#new-thread {
+    position: relative;
+    width: 44px;
+    height: 44px;
+    background-color: var(--ink-dark);
+    border-color: var(--ink-dark);
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+#new-thread:hover {
+    background-color: #2b2926;
+}
+
+#new-thread .material-symbols-outlined {
+    font-size: 28px;
+    color: white;
+}
+
+/* The corner: the tutorial and the account */
+
+#corner {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    display: flex;
+    gap: 4px;
+}
+
+#corner[hidden],
+#account-menu[hidden] {
+    display: none;
+}
+
+#corner .icon-button {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+}
+
+#corner .material-symbols-outlined {
+    font-size: 22px;
+}
+
+/* An open menu stands where the tooltip would */
+#account[aria-expanded="true"] .tooltip--text {
+    display: none;
+}
+
+#account-menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 0;
+    width: max-content;
+    min-width: 180px;
+    max-width: 320px;
+    padding: 4px;
+    background-color: white;
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius);
+    box-shadow: 1.5px 1.5px 8px rgba(82, 82, 82, 0.459);
+    z-index: 1;
+}
+
+#account-email {
+    padding: 2px 8px;
+    color: grey;
+    overflow-wrap: anywhere;
+}
+
+#sign-out {
+    width: 100%;
+    justify-content: flex-start;
+    padding: 2px 8px;
+    border: 0;
+    cursor: pointer;
+}
+
+#sign-out:hover {
+    background-color: var(--btn-hover-color);
+}
+
+/* canvas grid config */
+
+canvas {
+    position: absolute;
+    margin: 0;
+    z-index: -1;
+}
+
+/* A circle inline in a message, where its author put it */
+
+.inline-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 6px;
+    margin: 0 1px;
+    border-radius: 10px;
+    font-weight: 600;
+    user-select: none;
+    cursor: grab;
+    color: var(--mark-color);
+    background-color: white;
+    border: 1.5px solid var(--mark-color);
+    touch-action: none;
+}
+
+/* In the message box a circle is cut, copied and pasted with the words round it */
+#chat-input .inline-mark {
+    user-select: text;
+    cursor: text;
+}
+
+.inline-mark--user {
+    --mark-color: var(--mark-user);
+}
+
+.inline-mark--fcrit {
+    --mark-color: var(--mark-fcrit);
+    border-style: dashed;
+}
+
+.drag-ghost.inline-mark {
+    border-width: 2px;
+    background-color: #f1f1f1;
+}
+
+.drag-ghost.inline-mark.is-over-input {
+    background-color: white;
+    transform: rotate(0deg) scale(1.15);
+}
+
+/* Turns that are not words from either author */
+
+.turn--pending {
+    color: #9b9b9b;
+    font-style: italic;
+}
+
+.turn--error {
+    align-self: stretch;
+    color: #b3261e;
+    background-color: #fdecea;
+    border: 1px solid #f3b8b2;
+    border-radius: var(--border-radius);
+}
+
+.turn--error ul {
+    margin-top: 4px;
+    padding-left: 1.2em;
+    font-size: 0.9em;
+}
+
+/* Sign-in, shown while signed out (auth.js) */
+
+#sign-in {
+    margin: auto;
+    width: min(360px, calc(100% - 32px));
+    padding: 24px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius);
+    background-color: var(--chat-thread-bg-color);
+}
+
+#sign-in::backdrop {
+    background-color: var(--root-bg-color);
+}
+
+#sign-in h1 {
+    font-family: "Funnel Display", sans-serif;
+    margin-bottom: 16px;
+}
+
+#sign-in form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+#sign-in form[hidden] {
+    display: none;
+}
+
+#sign-in input,
+#sign-in button {
+    font: inherit;
+    padding: 6px 10px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius);
+}
+
+#sign-in button {
+    background-color: white;
+    cursor: pointer;
+}
+
+#sign-in button:hover {
+    background-color: var(--btn-hover-color);
+}
+
+#sign-in button.sign-in--link {
+    border: none;
+    background: none;
+    text-decoration: underline;
+    color: #6a655f;
+}
+
+#sign-in--status {
+    margin-top: 12px;
+    font-size: 0.9em;
+    color: #6a655f;
+}
+
+#sign-in--status:empty {
+    display: none;
+}
+
+#sign-in--status.is-error {
+    color: #b3261e;
+}

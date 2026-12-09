@@ -97,8 +97,9 @@ Both run in `npm test`, with no Supabase project and no model spend. The saving 
   - Threads (11): a second Thread starts empty on the same Artefact, and opening either gives both, each with its own turns and Insights. Starting one while another is empty gives that one back. A bubble's position is kept. Coming back opens the Thread last talked in or started. Another tester's Artefact or Thread is out of reach (404), a malformed request gets 400, and an unsigned one gets 401.
   - Timeline (12): each turn says when it was said, in the opened Thread and the Artefact's others. Everything else about the Timeline happens in the page.
   - Anatomy disagreements (13): the tester's reading of a reads-as or open piece, or of a join with one, replaces fCrit's in every Thread, the newest winning, with fCrit's original still stored. A plain piece, or a join of two, is a dispute until fCrit accepts the same claim in a later message with the tester's own circle; coming back to fCrit's reading ends it. Joins stay two-way. The tester's own name sits beside the conventional one, and another piece's name isn't taken as theirs. None of it reaches the page, and a reply that breaks the turn contract saves none of it.
+  - Tiles (20): each Artefact in the list comes with a JPEG thumbnail 160 px on its long edge, at the photo's own proportions. An Artefact uploaded before thumbnails gets one on the first list load, saved so the next load doesn't make it again. A thumbnail that can't be read for any reason other than being missing is left out, not remade. A new Artefact is called "Untitled" and its Anatomy's kind, each word capitalised ("Untitled Chair", "Untitled T-Shirt"), and nothing more of the Anatomy is sent. A renamed Artefact keeps its new name, trimmed, in every later list. A name that is empty after trimming is refused (400) and the old name stays. Another tester's Artefact can't be renamed (404), an id that isn't one is refused (400), and an unsigned request gets 401.
 
-The page's own rules that need no browser also run in `npm test`: when a message fades or clears (`messages.test.mjs`, ticket 17), each Thread's draft (`drafts.test.mjs`, tickets 14 and 16) and the Timeline's windows (`timeline-window.test.mjs`, ticket 15: today only, the last two sittings, what adding does, a Thread started in the window).
+The page's own rules that need no browser also run in `npm test`: when a message fades or clears (`messages.test.mjs`, ticket 17), each Thread's draft (`drafts.test.mjs`, tickets 14 and 16) the Timeline's windows (`timeline-window.test.mjs`, ticket 15: today only, the last two sittings, what adding does, a Thread started in the window), an Artefact's name rules, shared with the server (`shared/artefact-name.test.mjs`, ticket 20: trimmed, not empty, at most 200 characters as Postgres counts them) and the pan limit (`pan-limit.test.mjs`, ticket 21: a drag in the middle moves by the pointer's distance, the stop at each edge, turning back at once after pushing past an edge, a resize closing a gap, and a viewport bigger than the grid centring it).
 
 A **Draft**'s rules, from the first keystroke until the message is saved as a turn, live in `client/drafts.mjs`. The page says what happened (`write`, `send`, `saved`, `notSaved`, `loaded`) and asks what to show. `client/drafts.test.mjs` runs them against a stand-in for the browser's storage:
 
@@ -125,7 +126,7 @@ The interface is checked by Val in the browser:
 
 - `npm run dev:offline` runs the whole page with no Supabase project and the free stand-in model. A local Supabase stand-in (`scripts/stand-in-supabase.mjs`) runs the real migrations in PGlite. Sign in as ann@example.com or ben@example.com with the code 123456; any other email is refused as uninvited. Nothing is kept after it stops.
 - `npm run dev:stand-in` uses the Supabase project in `.env` with the stand-in model; `npm run dev` uses the real model.
-- The Artefact list in the rail down the left edge holds placeholder tiles, most recently used first, labelled with the day each was last used, with the open one highlighted. Clicking a tile opens that Artefact; while fCrit is answering, it says why it waits instead. The toggle collapses the list to its button.
+- The Artefact list in the rail down the left edge holds a tile for each Artefact, most recently used first, with its thumbnail and name (20), and the open one highlighted. Clicking a tile opens that Artefact; while fCrit is answering, it says why it waits instead. The toggle collapses the list to its button.
 - A phrase kept from a turn is coloured by who wrote it, and is there after a reload. Clicking it offers to remove it. Selecting words keeps nothing by itself (19, below).
 - Hovering a turn or an Insight lights up every circle of the turn, both those it made and those it references, and draws one Pointer to each; at rest there are none. Hovering one inline circle makes that one stand out.
 - The Insight Canvas fills the screen. Each Thread is a bubble on it, listing its Insights, with Pointers on hover. A dragged bubble is where it was left after a reload. "New Thread" (the tray's button) starts another, expanded.
@@ -173,6 +174,20 @@ The interface is checked by Val in the browser:
   - A phrase that overlaps a kept one is refused with "Some of those words are already kept.", both ways.
   - Clicking a kept Insight still opens "Remove this Insight", with the highlighter on or off.
   - The tutorial step "Keep a phrase as an Insight" covers both ways.
+- Artefact list tiles show the photo and a name (20):
+  - A new upload shows its thumbnail, filling the tile's width at its own proportions, named "Untitled" and its kind.
+  - A tall photo and a wide photo give tiles of different heights, and neither is cropped. There is no day label.
+  - An Artefact uploaded before ticket 20 shows a thumbnail too.
+  - Hovering the name gives it a dashed underline. Clicking the name edits it and does not open the Artefact; clicking the thumbnail does.
+  - Enter saves the new name, and so does clicking away. Escape restores the old name, and so does an empty one.
+  - A renamed Artefact keeps its name after a reload.
+  - Before the migration is applied, tiles say "Untitled" and renaming shows "The name could not be saved." with the old name back.
+- Panning stops at the grid's edge (21):
+  - Dragging the Insight Canvas as far as it goes, right, left, up and down, stops with the grid's edge at the viewport's edge each time. The grid runs on under the rail and the expanded Thread.
+  - Dragging back the other way moves the grid at once, without any dead distance first.
+  - Resizing the window while panned to an edge leaves no blank space. So does folding the Timeline while panned to the bottom edge.
+  - Opening an Artefact still places it as before.
+  - Ordinary dragging in the middle of the grid feels unchanged.
 - The Timeline along the bottom of the Insight Canvas has a bar for each day with activity. Clicking a month, dragging across a stretch or dragging an edge narrows the Insight Canvas to what was made or returned to then. It needs an Artefact used on several days.
 - The Timeline folds to a thin bar and opens again with the same window (15). The bar names the window in both states ("Everything", "Today only", "Last 2 sittings", or a range) and carries "Today only" and "Show everything". "Today only" with nothing done today shows the bare Artefact; a Thread started then is shown, and a turn sent in it stays in view. In a window that ends before today, sending, keeping an Insight or starting a Thread returns to everything. Coming back to an Artefact with three or more sittings starts folded on "Last 2 sittings", and a turn sent then stays in view; with one or two sittings it shows everything.
 - With the stand-in model, a message containing "bad tag" or "bad json" shows the error.

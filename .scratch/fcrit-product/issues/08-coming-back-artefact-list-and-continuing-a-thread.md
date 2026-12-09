@@ -65,3 +65,5 @@ Box 3 is ticked. Boxes 1 and 2 are tested at the endpoints, but the page itself 
    - Talk on the first one, switch between them, collapse the list, and reload.
 
 **2026-12-06 (agent):** Val checked boxes 1 and 2 in the browser. Uploads work, and each Artefact's conversation is kept when switching between two of them. All boxes are ticked, and the ticket is done.
+
+**2026-12-09 (agent):** "The tiles are placeholders" and "Thumbnails are not made on the server" are replaced by ticket 20: each tile shows a stored thumbnail and a name the user can change. Its day label goes.

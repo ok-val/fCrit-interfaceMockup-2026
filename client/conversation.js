@@ -283,7 +283,7 @@ function nameButton(a) {
             done = true;
             const wanted = checkName(input.value).name;
             if (save && wanted && wanted !== a.name) {
-                renameArtefact(a, wanted);
+                renameArtefact(a, wanted, name);
                 name.textContent = wanted;
             }
             input.replaceWith(name);
@@ -305,14 +305,17 @@ function nameButton(a) {
     return name;
 }
 
-// Save a name; if it can't be saved, the old one comes back with the reason.
-async function renameArtefact(a, wanted) {
+// Save a name; if it can't be saved, the old one comes back. The reason is given when it is one
+// in plain words (a refused name, no connection), not a fault on the server, such as a database
+// not yet migrated for names.
+async function renameArtefact(a, wanted, button) {
     const before = a.name;
     a.name = wanted;
     const res = await callServer('PUT', '/api/artefact', JSON.stringify({ artefactId: a.artefactId, name: wanted }), { 'Content-Type': 'application/json' });
     if (res.ok) return;
     a.name = before;
-    railMessages.error(`The name could not be saved. ${res.error}`);
+    button.textContent = before;
+    railMessages.error(res.status >= 500 ? 'The name could not be saved.' : `The name could not be saved. ${res.error}`);
     refreshArtefactList();
 }
 

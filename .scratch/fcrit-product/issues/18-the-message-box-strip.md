@@ -29,13 +29,13 @@
 
 Checked by hand in `npm run dev:stand-in`:
 
-- [ ] The strip is inside the message box's border, and long text scrolls above it without running under the buttons.
-- [ ] Send is greyed in an empty box, live after a letter or a ◯, and greyed again once the box is emptied.
-- [ ] Pressing Send sends the message, as Enter does. Shift+Enter makes a new line.
-- [ ] Send is greyed while fCrit is replying, and live again after the reply if the box has a message.
-- [ ] The Tab key goes from the text to the brush to Send. Space on the brush arms it.
-- [ ] Drawing a circle with the brush works as before, and the brush disarms.
-- [ ] A draft still comes back on expanding and after a reload.
+- [x] The strip is inside the message box's border, and long text scrolls above it without running under the buttons.
+- [x] Send is greyed in an empty box, live after a letter or a ◯, and greyed again once the box is emptied.
+- [x] Pressing Send sends the message, as Enter does. Shift+Enter makes a new line.
+- [x] Send is greyed while fCrit is replying, and live again after the reply if the box has a message.
+- [x] The Tab key goes from the text to the brush to Send. Space on the brush arms it.
+- [x] Drawing a circle with the brush works as before, and the brush disarms.
+- [x] A draft still comes back on expanding and after a reload.
 
 `docs/test-plan.md` gets these rows.
 

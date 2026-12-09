@@ -41,17 +41,17 @@ This replaces one line of ticket 10: "Highlighting a phrase in a Thread keeps it
 
 Checked by hand in `npm run dev:stand-in`:
 
-- [ ] With the highlighter off, selecting a phrase keeps nothing, and Ctrl+C copies it.
-- [ ] "Keep as Insight" appears beside the selection, in the user's turn and in fCrit's, and after a double-click on a word.
-- [ ] Pressing it keeps the phrase: it is highlighted in the turn, listed on the bubble, and still there after a reload.
-- [ ] A press elsewhere removes "Keep as Insight" and keeps nothing.
-- [ ] A selection in the message box shows no "Keep as Insight".
-- [ ] With the highlighter on, three phrases selected one after another are all kept, and the highlighter is still on.
-- [ ] Pressing the highlighter again turns it off, and the next selection keeps nothing.
-- [ ] Arming the brush turns the highlighter off. Arming the highlighter turns the brush off. Collapsing the Thread turns off whichever was on.
-- [ ] A phrase that overlaps a kept one is refused with today's message, both ways.
-- [ ] Clicking a kept Insight still opens "Remove this Insight", with the highlighter on or off.
-- [ ] The tutorial step reads as above.
+- [x] With the highlighter off, selecting a phrase keeps nothing, and Ctrl+C copies it.
+- [x] "Keep as Insight" appears beside the selection, in the user's turn and in fCrit's, and after a double-click on a word.
+- [x] Pressing it keeps the phrase: it is highlighted in the turn, listed on the bubble, and still there after a reload.
+- [x] A press elsewhere removes "Keep as Insight" and keeps nothing.
+- [x] A selection in the message box shows no "Keep as Insight".
+- [x] With the highlighter on, three phrases selected one after another are all kept, and the highlighter is still on.
+- [x] Pressing the highlighter again turns it off, and the next selection keeps nothing.
+- [x] Arming the brush turns the highlighter off. Arming the highlighter turns the brush off. Collapsing the Thread turns off whichever was on.
+- [x] A phrase that overlaps a kept one is refused with today's message, both ways.
+- [x] Clicking a kept Insight still opens "Remove this Insight", with the highlighter on or off.
+- [x] The tutorial step reads as above.
 
 `docs/test-plan.md` gets these rows, and its line on a selection being kept at once is corrected.
 

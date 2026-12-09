@@ -74,18 +74,18 @@ This is a move, not a change to what the controls do. The two exceptions are nam
 
 Checked by hand in `npm run dev:stand-in`, since the repo has no browser tests:
 
-- [ ] Signed in with no Artefacts: the rail shows the logo, Upload and the hint. There is no list, no tray and no Timeline.
-- [ ] After an upload, the list and the tray appear, and the new Artefact is the first tile.
-- [ ] With more Artefacts than fit, the list scrolls and Upload stays put. Folding the list leaves Upload where it was.
-- [ ] Folding the Timeline lengthens the list and lowers the tray.
-- [ ] "New Thread" expands a Thread, and the tray slides left. Collapsing slides it back.
-- [ ] On a narrow window the tray and the expanded Thread don't overlap.
-- [ ] A click on a bubble's title expands it. A drag moves it. A click on one of its Insights opens the menu.
-- [ ] Expand and Collapse are at the top-right of their frames and show a tooltip.
-- [ ] The account menu shows the email and "Sign out", closes on a press elsewhere, and "Sign out" clears the page as today.
-- [ ] An upload error shows under Upload. "Wait for fCrit to finish, then start another Thread." shows above the tray. "The circle is in your message…" shows above the message box.
-- [ ] No message shows in the old place, and the old row is gone.
-- [ ] The Tab key reaches every control named here.
+- [x] Signed in with no Artefacts: the rail shows the logo, Upload and the hint. There is no list, no tray and no Timeline.
+- [x] After an upload, the list and the tray appear, and the new Artefact is the first tile.
+- [x] With more Artefacts than fit, the list scrolls and Upload stays put. Folding the list leaves Upload where it was.
+- [x] Folding the Timeline lengthens the list and lowers the tray.
+- [x] "New Thread" expands a Thread, and the tray slides left. Collapsing slides it back.
+- [x] On a narrow window the tray and the expanded Thread don't overlap.
+- [x] A click on a bubble's title expands it. A drag moves it. A click on one of its Insights opens the menu.
+- [x] Expand and Collapse are at the top-right of their frames and show a tooltip.
+- [x] The account menu shows the email and "Sign out", closes on a press elsewhere, and "Sign out" clears the page as today.
+- [x] An upload error shows under Upload. "Wait for fCrit to finish, then start another Thread." shows above the tray. "The circle is in your message…" shows above the message box.
+- [x] No message shows in the old place, and the old row is gone.
+- [x] The Tab key reaches every control named here.
 
 `docs/test-plan.md` gets these rows.
 

@@ -133,9 +133,12 @@ export async function renameArtefact(store, request) {
   return { status: 200, body: { artefactId, name } };
 }
 
-// The name of an Artefact not yet given one: "Untitled Side Table" for a side table.
-const untitled = (kind) =>
-  ["Untitled", kind?.trim().replace(/(^|[\s-])(\p{L})/gu, (_, before, letter) => before + letter.toUpperCase())].filter(Boolean).join(" ");
+// The name of an Artefact not yet given one: "Untitled Side Table" for a side table, and just
+// "Untitled" when its Anatomy names no kind.
+const untitled = (kind) => (kind?.trim() ? `Untitled ${titleCase(kind.trim())}` : "Untitled");
+
+// Each word with a capital, a hyphenated one too: "side table" → "Side Table", "t-shirt" → "T-Shirt".
+const titleCase = (words) => words.replace(/(^|[\s-])(\p{L})/gu, (_, before, letter) => before + letter.toUpperCase());
 
 // An Artefact's saved thumbnail. One uploaded before thumbnails were made has none, so it gets one
 // made from its photo and saved, once. If even that fails, its tile goes without (null). So does

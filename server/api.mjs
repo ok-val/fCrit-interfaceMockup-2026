@@ -8,6 +8,7 @@ import { makeThumbnail, normalisePhoto } from "./photo.mjs";
 import { readAnatomy } from "./anatomy.mjs";
 import { runTurn, boxToCircle } from "./engine.mjs";
 import { markIds, renameMarks } from "../shared/turn-text.mjs";
+import { checkName } from "../shared/artefact-name.mjs";
 import { settle, workingAnatomy } from "./disagreements.mjs";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -113,23 +114,21 @@ export async function listArtefacts(store) {
 }
 
 const RenameRequest = z.object({ artefactId: z.uuid(), name: z.string() });
-const NAME_LENGTH = 200; // as the database allows
 
 /**
  * Name an Artefact, as shown on its tile in the Artefact list.
  * @param {ReturnType<typeof import("./store.mjs").createStore>} store
- * @param {object} request  { artefactId, name }: the name is saved trimmed
+ * @param {object} request  { artefactId, name }: the name is saved trimmed (shared/artefact-name.mjs)
  * @returns {Promise<{ status: number, body: { artefactId: string, name: string } | { error: string } }>}
- *   400 for a name that is empty after trimming; 404 when the Artefact isn't among the designer's own
+ *   400 for a name that is empty after trimming, or too long; 404 when the Artefact isn't among the designer's own
  */
 export async function renameArtefact(store, request) {
   if (!(await store.userId())) return UNSIGNED;
   const checked = RenameRequest.safeParse(request);
   if (!checked.success) return refuse("That is not an Artefact and a name.");
   const { artefactId } = checked.data;
-  const name = checked.data.name.trim();
-  if (!name) return refuse("A name can't be empty.");
-  if (name.length > NAME_LENGTH) return refuse(`A name can be at most ${NAME_LENGTH} characters.`);
+  const { name, error } = checkName(checked.data.name);
+  if (error) return refuse(error);
   if (!(await store.renameArtefact(artefactId, name))) return { status: 404, body: { error: "There is no such Artefact among yours." } };
   return { status: 200, body: { artefactId, name } };
 }

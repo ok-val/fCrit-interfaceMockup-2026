@@ -22,6 +22,7 @@ import { createThreadPanel } from './thread-panel.js';
 import { createTimeline } from './timeline.js';
 import { activityByDay, afterAdding, arrivalWindow, dayOf, madeOrReturnedTo, settle } from './timeline-window.mjs';
 import { NO_WORDS, markIds, pieces, spanToKeep, typedText } from '../shared/turn-text.mjs';
+import { NAME_MAX_LENGTH, checkName } from '../shared/artefact-name.mjs';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const DISPLAY_LONG_EDGE = 640; // px on the Insight Canvas, at no zoom
@@ -255,7 +256,7 @@ function showArtefactList(artefacts) {
                 img.draggable = false;
                 open.appendChild(img);
             }
-            li.append(open, nameOf(a));
+            li.append(open, nameButton(a));
             return li;
         }),
     );
@@ -264,7 +265,7 @@ function showArtefactList(artefacts) {
 
 // A tile's name, which edits in place: Enter or clicking away saves it, Escape puts the old one
 // back, and so does a name that is empty after trimming.
-function nameOf(a) {
+function nameButton(a) {
     const name = document.createElement('button');
     name.type = 'button';
     name.className = 'artefact-list--name';
@@ -274,13 +275,13 @@ function nameOf(a) {
         const input = document.createElement('input');
         input.className = 'artefact-list--name';
         input.value = a.name;
-        input.maxLength = 200;
+        input.maxLength = NAME_MAX_LENGTH;
         input.setAttribute('aria-label', 'Name of the Artefact');
         let done = false;
         const finish = (save) => {
             if (done) return;
             done = true;
-            const wanted = input.value.trim();
+            const wanted = checkName(input.value).name;
             if (save && wanted && wanted !== a.name) {
                 renameArtefact(a, wanted);
                 name.textContent = wanted;

@@ -9,8 +9,14 @@
 //   getPhoto(path)         read it back as a Buffer
 // server/supabase.mjs is the transport behind Supabase's API; server/testing/test-db.mjs runs the same
 // migrations in PGlite for tests.
+//
+// An Artefact's photo sits at <owner>/<artefact id>.jpg, and its thumbnail beside it at
+// <owner>/<artefact id>.thumb.jpg.
 
 import { randomUUID } from "node:crypto";
+
+const photoPath = (owner, artefactId) => `${owner}/${artefactId}.jpg`;
+const thumbnailPath = (owner, artefactId) => `${owner}/${artefactId}.thumb.jpg`;
 
 /**
  * @typedef {{ artefactId: string, threadId: string, threadN: number, anatomy: object,
@@ -60,15 +66,17 @@ export function createStore(transport) {
     userId: () => transport.userId(),
 
     /**
-     * Save a new Artefact: its normalised photo, its Anatomy and its first Thread.
-     * @param {{ photo: { data: Buffer, width: number, height: number }, anatomy: object }} artefact
+     * Save a new Artefact: its normalised photo and the photo's thumbnail, its Anatomy and its
+     * first Thread.
+     * @param {{ photo: { data: Buffer, width: number, height: number }, thumbnail: Buffer, anatomy: object }} artefact
      * @returns {Promise<string>} the first Thread's id
      */
-    async createArtefact({ photo, anatomy }) {
+    async createArtefact({ photo, thumbnail, anatomy }) {
       const owner = await transport.userId();
       const id = randomUUID();
-      const path = `${owner}/${id}.jpg`;
+      const path = photoPath(owner, id);
       await transport.putPhoto(path, photo.data);
+      await transport.putPhoto(thumbnailPath(owner, id), thumbnail);
       const created = await transport.rpc("create_artefact", {
         p_id: id,
         p_photo_path: path,
@@ -84,12 +92,56 @@ export function createStore(transport) {
 
     /**
      * The designer's Artefacts, most recently used first: last used at the latest turn, or at the
-     * upload if there is none. threadId is the Thread on it last talked in or started.
-     * @returns {Promise<Array<{ artefactId: string, threadId: string, lastUsed: Date }>>}
+     * upload if there is none. threadId is the Thread on it last talked in or started. name is the
+     * one it was given, or null; kind is what its Anatomy says it is. Both are null until the
+     * Artefact names migration is applied.
+     * @returns {Promise<Array<{ artefactId: string, threadId: string, lastUsed: Date, name: string | null, kind: string | null }>>}
      */
     async listArtefacts() {
       const list = await transport.rpc("list_artefacts", {});
-      return list.map((a) => ({ artefactId: a.artefact_id, threadId: a.thread_id, lastUsed: new Date(a.last_used) }));
+      return list.map((a) => ({
+        artefactId: a.artefact_id, threadId: a.thread_id, lastUsed: new Date(a.last_used), name: a.name ?? null, kind: a.kind ?? null,
+      }));
+    },
+
+    /**
+     * Name an Artefact.
+     * @param {string} artefactId
+     * @param {string} name  trimmed, not empty
+     * @returns {Promise<boolean>} false if there is no such Artefact for this designer
+     */
+    renameArtefact: (artefactId, name) => transport.rpc("rename_artefact", { p_artefact_id: artefactId, p_name: name }),
+
+    /**
+     * An Artefact's thumbnail, as saved beside its photo.
+     * @param {string} artefactId  one of the designer's own
+     * @returns {Promise<Buffer | null>} JPEG bytes, or null if it can't be read, as for an
+     *   Artefact uploaded before thumbnails were made
+     */
+    async thumbnail(artefactId) {
+      try {
+        return await transport.getPhoto(thumbnailPath(await transport.userId(), artefactId));
+      } catch {
+        return null;
+      }
+    },
+
+    /**
+     * Save an Artefact's thumbnail beside its photo.
+     * @param {string} artefactId  one of the designer's own
+     * @param {Buffer} bytes  JPEG
+     */
+    async saveThumbnail(artefactId, bytes) {
+      await transport.putPhoto(thumbnailPath(await transport.userId(), artefactId), bytes);
+    },
+
+    /**
+     * An Artefact's normalised photo.
+     * @param {string} artefactId  one of the designer's own
+     * @returns {Promise<Buffer>} JPEG bytes
+     */
+    async photo(artefactId) {
+      return transport.getPhoto(photoPath(await transport.userId(), artefactId));
     },
 
     /** @returns {Promise<OpenThread | null>} null if there is no such Thread for this designer */

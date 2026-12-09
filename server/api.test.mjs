@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { markIds } from "../shared/turn-text.mjs";
-import { createArtefact, keepInsight, listArtefacts, moveBubble, openLatest, openThread, removeInsight, startThread, takeTurn } from "./api.mjs";
+import { createArtefact, keepInsight, listArtefacts, moveBubble, openLatest, openThread, removeInsight, renameArtefact, startThread, takeTurn } from "./api.mjs";
 import { createStore } from "./store.mjs";
 import { DAILY_TURN_LIMIT } from "./daily-limit.mjs";
 import { createTestDb, invite, testTransport } from "./testing/test-db.mjs";
@@ -145,6 +145,83 @@ test("a tester with no Artefacts gets an empty list", async () => {
 
   assert.equal(res.status, 200);
   assert.deepEqual(res.body.artefacts, []);
+});
+
+// ---------- the Artefact list's tiles ----------
+
+/** A thumbnail from the list (base64 JPEG), as the image it decodes to. */
+const decode = async (thumbnail) => sharp(Buffer.from(thumbnail, "base64")).metadata();
+
+test("each Artefact in the list comes with a JPEG thumbnail 160 px on its long edge, at the photo's own proportions", async () => {
+  const store = storeFor(await invite(db));
+  await createArtefact(fakeClient(anatomy), store, await png(600, 900)); // tall
+  await createArtefact(fakeClient(anatomy), store, await png(1000, 500)); // wide
+
+  const [wide, tall] = await Promise.all((await listArtefacts(store)).body.artefacts.map((a) => decode(a.thumbnail)));
+
+  assert.deepEqual([tall.format, tall.width, tall.height], ["jpeg", 107, 160]);
+  assert.deepEqual([wide.format, wide.width, wide.height], ["jpeg", 160, 80]);
+});
+
+test("an Artefact uploaded before thumbnails were made gets one on the first list load, saved so the next load doesn't make it again", async () => {
+  const tester = await invite(db);
+  const saves = [];
+  const transport = testTransport(db, tester);
+  const store = createStore({ ...transport, putPhoto: (path, bytes) => (saves.push(path), transport.putPhoto(path, bytes)) });
+  const { body } = await createArtefact(fakeClient(anatomy), store, await png(900, 600));
+  await db.query("delete from storage.objects where name like '%.thumb.jpg' and owner = $1", [tester]); // as before this ticket
+  saves.length = 0;
+
+  const first = (await listArtefacts(store)).body.artefacts[0];
+  const second = (await listArtefacts(store)).body.artefacts[0];
+
+  assert.equal(first.artefactId, body.thread.artefactId);
+  const image = await decode(first.thumbnail);
+  assert.deepEqual([image.format, image.width, image.height], ["jpeg", 160, 107]);
+  assert.equal(second.thumbnail, first.thumbnail);
+  assert.equal(saves.length, 1, "made and saved once");
+});
+
+test("a new Artefact is called Untitled and the kind of thing its Anatomy says it is, each word capitalised", async () => {
+  const store = storeFor(await invite(db));
+  const kinds = ["chair", "poster", "side table", "t-shirt"];
+  for (const kind of kinds) await createArtefact(fakeClient({ ...anatomy, artefact: { kind, level: "plain" } }), store, await png(400, 300));
+
+  const { artefacts } = (await listArtefacts(store)).body;
+
+  assert.deepEqual(artefacts.map((a) => a.name).reverse(), ["Untitled Chair", "Untitled Poster", "Untitled Side Table", "Untitled T-Shirt"]);
+  assert.deepEqual(Object.keys(artefacts[0]).sort(), ["artefactId", "lastUsed", "name", "threadId", "thumbnail"], "nothing more of the Anatomy");
+});
+
+test("a renamed Artefact keeps its new name, trimmed, in every later list", async () => {
+  const { store, thread } = await testerWithArtefact();
+
+  const res = await renameArtefact(store, { artefactId: thread.artefactId, name: "  Grandad's chair " });
+
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  assert.deepEqual(res.body, { artefactId: thread.artefactId, name: "Grandad's chair" });
+  assert.equal((await listArtefacts(store)).body.artefacts[0].name, "Grandad's chair");
+});
+
+test("a name that is empty after trimming is refused and the old name stays", async () => {
+  const { store, thread } = await testerWithArtefact();
+  await renameArtefact(store, { artefactId: thread.artefactId, name: "Bench" });
+
+  const res = await renameArtefact(store, { artefactId: thread.artefactId, name: "   " });
+
+  assert.equal(res.status, 400);
+  assert.match(res.body.error, /name/);
+  assert.equal((await listArtefacts(store)).body.artefacts[0].name, "Bench");
+});
+
+test("a tester cannot rename another tester's Artefact, and a request that isn't one is refused", async () => {
+  const ann = await testerWithArtefact();
+  const ben = storeFor(await invite(db));
+
+  assert.equal((await renameArtefact(ben, { artefactId: ann.thread.artefactId, name: "Mine" })).status, 404);
+  assert.equal((await renameArtefact(ann.store, { artefactId: "not-an-artefact", name: "Mine" })).status, 400);
+  assert.equal((await renameArtefact(storeFor(null), { artefactId: ann.thread.artefactId, name: "Mine" })).status, 401);
+  assert.equal((await listArtefacts(ann.store)).body.artefacts[0].name, "Untitled Chair");
 });
 
 test("opening an older Artefact shows its circles and its Thread, and a new message continues it", async () => {

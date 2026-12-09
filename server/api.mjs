@@ -4,7 +4,7 @@
 // an unsigned request is refused, and row-level security keeps each designer to their own work.
 // The page gets a Thread as a ThreadView: never the Anatomy, which stays on the server.
 
-import { normalisePhoto } from "./photo.mjs";
+import { makeThumbnail, normalisePhoto } from "./photo.mjs";
 import { readAnatomy } from "./anatomy.mjs";
 import { runTurn, boxToCircle } from "./engine.mjs";
 import { markIds, renameMarks } from "../shared/turn-text.mjs";
@@ -84,21 +84,75 @@ export async function createArtefact(client, store, bytes) {
     if (err.usage) return { status: 502, body: { error: "The Artefact's Anatomy could not be worked out.", details: [err.message] } };
     throw err;
   }
-  const threadId = await store.createArtefact({ photo, anatomy: symmetric(anatomy) });
+  const threadId = await store.createArtefact({ photo, thumbnail: await makeThumbnail(photo.data), anatomy: symmetric(anatomy) });
   return { status: 200, body: { thread: view(await store.openThread(threadId)) } };
 }
 
 /**
  * The Artefact list: the designer's Artefacts, most recently used first, each with the Thread
- * that opens it.
+ * that opens it, its name and its thumbnail. Of its Anatomy, only the kind leaves the server,
+ * in the name of an Artefact not yet given one.
  * @param {ReturnType<typeof import("./store.mjs").createStore>} store
- * @returns {Promise<{ status: number, body: { artefacts: Array<{ artefactId: string, threadId: string, lastUsed: string }> } }>}
- *   lastUsed: an ISO time, the latest turn or else the upload
+ * @returns {Promise<{ status: number, body: { artefacts: Array<{ artefactId: string, threadId: string,
+ *   lastUsed: string, name: string, thumbnail: string | null }> } }>}
+ *   lastUsed: an ISO time, the latest turn or else the upload; thumbnail: a base64 JPEG
  */
 export async function listArtefacts(store) {
   if (!(await store.userId())) return UNSIGNED;
   const list = await store.listArtefacts();
-  return { status: 200, body: { artefacts: list.map((a) => ({ ...a, lastUsed: a.lastUsed.toISOString() })) } };
+  const artefacts = await Promise.all(
+    list.map(async ({ artefactId, threadId, lastUsed, name, kind }) => ({
+      artefactId,
+      threadId,
+      lastUsed: lastUsed.toISOString(),
+      name: name ?? untitled(kind),
+      thumbnail: (await thumbnailOf(store, artefactId))?.toString("base64") ?? null,
+    })),
+  );
+  return { status: 200, body: { artefacts } };
+}
+
+const RenameRequest = z.object({ artefactId: z.uuid(), name: z.string() });
+const NAME_LENGTH = 200; // as the database allows
+
+/**
+ * Name an Artefact, as shown on its tile in the Artefact list.
+ * @param {ReturnType<typeof import("./store.mjs").createStore>} store
+ * @param {object} request  { artefactId, name }: the name is saved trimmed
+ * @returns {Promise<{ status: number, body: { artefactId: string, name: string } | { error: string } }>}
+ *   400 for a name that is empty after trimming; 404 when the Artefact isn't among the designer's own
+ */
+export async function renameArtefact(store, request) {
+  if (!(await store.userId())) return UNSIGNED;
+  const checked = RenameRequest.safeParse(request);
+  if (!checked.success) return refuse("That is not an Artefact and a name.");
+  const { artefactId } = checked.data;
+  const name = checked.data.name.trim();
+  if (!name) return refuse("A name can't be empty.");
+  if (name.length > NAME_LENGTH) return refuse(`A name can be at most ${NAME_LENGTH} characters.`);
+  if (!(await store.renameArtefact(artefactId, name))) return { status: 404, body: { error: "There is no such Artefact among yours." } };
+  return { status: 200, body: { artefactId, name } };
+}
+
+// The name of an Artefact not yet given one: "Untitled Side Table" for a side table.
+const untitled = (kind) =>
+  ["Untitled", kind?.trim().replace(/(^|[\s-])(\p{L})/gu, (_, before, letter) => before + letter.toUpperCase())].filter(Boolean).join(" ");
+
+// An Artefact's saved thumbnail. One uploaded before thumbnails were made has none, so it gets one
+// made from its photo and saved, once. If even that fails, its tile goes without (null).
+async function thumbnailOf(store, artefactId) {
+  const saved = await store.thumbnail(artefactId);
+  if (saved) return saved;
+  let made;
+  try {
+    made = await makeThumbnail(await store.photo(artefactId));
+  } catch (err) {
+    console.error(`No thumbnail for Artefact ${artefactId}: ${err.message}`);
+    return null;
+  }
+  // Another list load may have saved it first; this one shows the thumbnail it made all the same.
+  await store.saveThumbnail(artefactId, made).catch((err) => console.error(`Thumbnail for Artefact ${artefactId} not saved: ${err.message}`));
+  return made;
 }
 
 /**

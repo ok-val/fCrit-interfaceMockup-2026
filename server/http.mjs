@@ -4,7 +4,7 @@
 // carries (Authorization: Bearer <token>); without one, the endpoints refuse it.
 
 import fs from "node:fs";
-import { createArtefact, keepInsight, listArtefacts, moveBubble, openLatest, openThread, removeInsight, startThread, takeTurn } from "./api.mjs";
+import { createArtefact, keepInsight, listArtefacts, moveBubble, openLatest, openThread, removeInsight, renameArtefact, startThread, takeTurn } from "./api.mjs";
 import { createModelClient } from "./model.mjs";
 import { createStandInClient } from "./stand-in-model.mjs";
 import { createStore } from "./store.mjs";
@@ -65,6 +65,9 @@ const respondToJson = (request, work) =>
 /** POST /api/turn: the body is the turn request as JSON (see takeTurn in server/api.mjs). */
 export const handleTurn = (request) =>
   respondToJson(request, (body) => takeTurn(modelClient(), storeFor(request), body, { knowledge: KNOWLEDGE }));
+
+/** PUT /api/artefact: the body names an Artefact and gives its new name as JSON (see renameArtefact in server/api.mjs). */
+export const handleRename = (request) => respondToJson(request, (body) => renameArtefact(storeFor(request), body));
 
 /** POST /api/thread: the body names the Artefact to start a Thread on as JSON (see startThread in server/api.mjs). */
 export const handleStart = (request) => respondToJson(request, (body) => startThread(storeFor(request), body));

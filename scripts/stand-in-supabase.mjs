@@ -71,7 +71,13 @@ http
           await t.putPhoto(obj[1], raw);
           return json(200, { Key: `photos/${obj[1]}` });
         }
-        const data = await t.getPhoto(obj[1]);
+        let data;
+        try {
+          data = await t.getPhoto(obj[1]);
+        } catch (err) {
+          if (err.notFound) return json(404, { statusCode: "404", error: "not_found", message: "Object not found" });
+          throw err;
+        }
         res.writeHead(200, { "Content-Type": "image/jpeg" });
         return res.end(data);
       }

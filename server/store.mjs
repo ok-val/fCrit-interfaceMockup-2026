@@ -6,7 +6,7 @@
 //   userId()               the signed-in designer's id, or null when the request isn't signed in
 //   rpc(name, args)        call a function from the migrations; throws on a database error
 //   putPhoto(path, bytes)  add a JPEG to the photos bucket
-//   getPhoto(path)         read it back as a Buffer
+//   getPhoto(path)         read it back as a Buffer; throws, with notFound: true if nothing is there
 // server/supabase.mjs is the transport behind Supabase's API; server/testing/test-db.mjs runs the same
 // migrations in PGlite for tests.
 //
@@ -115,14 +115,15 @@ export function createStore(transport) {
     /**
      * An Artefact's thumbnail, as saved beside its photo.
      * @param {string} artefactId  one of the designer's own
-     * @returns {Promise<Buffer | null>} JPEG bytes, or null if it can't be read, as for an
-     *   Artefact uploaded before thumbnails were made
+     * @returns {Promise<Buffer | null>} JPEG bytes, or null if there is none, as for an Artefact
+     *   uploaded before thumbnails were made. Any other error reading it is thrown.
      */
     async thumbnail(artefactId) {
       try {
         return await transport.getPhoto(thumbnailPath(await transport.userId(), artefactId));
-      } catch {
-        return null;
+      } catch (err) {
+        if (err.notFound) return null;
+        throw err;
       }
     },
 

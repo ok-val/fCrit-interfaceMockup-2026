@@ -138,9 +138,16 @@ const untitled = (kind) =>
   ["Untitled", kind?.trim().replace(/(^|[\s-])(\p{L})/gu, (_, before, letter) => before + letter.toUpperCase())].filter(Boolean).join(" ");
 
 // An Artefact's saved thumbnail. One uploaded before thumbnails were made has none, so it gets one
-// made from its photo and saved, once. If even that fails, its tile goes without (null).
+// made from its photo and saved, once. If even that fails, its tile goes without (null). So does
+// one whose saved thumbnail can't be read for another reason: it is left as it is, not remade.
 async function thumbnailOf(store, artefactId) {
-  const saved = await store.thumbnail(artefactId);
+  let saved;
+  try {
+    saved = await store.thumbnail(artefactId);
+  } catch (err) {
+    console.error(`Thumbnail for Artefact ${artefactId} not read: ${err.message}`);
+    return null;
+  }
   if (saved) return saved;
   let made;
   try {

@@ -182,6 +182,25 @@ test("an Artefact uploaded before thumbnails were made gets one on the first lis
   assert.equal(saves.length, 1, "made and saved once");
 });
 
+test("a thumbnail that can't be read for another reason than being missing leaves its tile without one, and isn't remade over the saved one", async () => {
+  const tester = await invite(db);
+  const saves = [];
+  const transport = testTransport(db, tester);
+  const store = createStore({
+    ...transport,
+    putPhoto: (path, bytes) => (saves.push(path), transport.putPhoto(path, bytes)),
+    getPhoto: (path) => (path.endsWith(".thumb.jpg") ? Promise.reject(new Error("storage is down")) : transport.getPhoto(path)),
+  });
+  await createArtefact(fakeClient(anatomy), store, await png(900, 600));
+  saves.length = 0;
+
+  const { status, body } = await listArtefacts(store);
+
+  assert.equal(status, 200);
+  assert.equal(body.artefacts[0].thumbnail, null);
+  assert.deepEqual(saves, [], "nothing remade or saved");
+});
+
 test("a new Artefact is called Untitled and the kind of thing its Anatomy says it is, each word capitalised", async () => {
   const store = storeFor(await invite(db));
   const kinds = ["chair", "poster", "side table", "t-shirt"];

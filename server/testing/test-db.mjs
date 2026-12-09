@@ -59,7 +59,7 @@ export function testTransport(db, token) {
       const { rows } = await asTester(db, token, (tx) =>
         tx.query("select data from storage.objects where bucket_id = 'photos' and name = $1", [path]),
       );
-      if (!rows.length) throw new Error(`No photo at ${path}`);
+      if (!rows.length) throw Object.assign(new Error(`No photo at ${path}`), { notFound: true });
       return Buffer.from(rows[0].data);
     },
   };

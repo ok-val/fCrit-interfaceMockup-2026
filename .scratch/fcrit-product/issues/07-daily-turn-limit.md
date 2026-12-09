@@ -4,7 +4,7 @@
 
 **Blocked by:** 06
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The 41st turn of the day gets the message and makes no model call (tested with a stand-in model).
 - [x] The count resets at midnight (tested).

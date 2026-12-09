@@ -4,7 +4,7 @@
 
 **Blocked by:** 06
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Highlighting a phrase in either author's turn keeps it, and it survives a reload.
 - [x] The Insight's colour shows who wrote the words.

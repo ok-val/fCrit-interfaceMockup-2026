@@ -36,7 +36,7 @@ This replaces two lines of ticket 14: under **Marking**, "A new circle stays on 
 
 **Blocked by:** 14
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Checked by `npm test`, through the draft module:
 

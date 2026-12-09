@@ -25,7 +25,7 @@
 
 **Blocked by:** None (can start immediately). It touches the same page as ticket 17, so building it after 17 avoids two changes to the same lines.
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Checked by hand in `npm run dev:stand-in`:
 

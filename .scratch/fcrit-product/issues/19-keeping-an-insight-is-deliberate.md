@@ -37,7 +37,7 @@ This replaces one line of ticket 10: "Highlighting a phrase in a Thread keeps it
 
 **Blocked by:** 18
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Checked by hand in `npm run dev:stand-in`:
 

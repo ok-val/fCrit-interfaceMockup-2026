@@ -11,7 +11,7 @@ The rest is unchanged: what a window shows, older work joining the view when it 
 
 **Blocked by:** 12, 14
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The Timeline collapses to a thin bar and opens again, and the window is the same before and after.
 - [x] The bar names the window in force, in both states.

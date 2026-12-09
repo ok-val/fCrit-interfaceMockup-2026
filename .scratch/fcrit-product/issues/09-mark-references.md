@@ -4,7 +4,7 @@
 
 **Blocked by:** 06
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] An existing circle can be dragged into a message and is saved as a Mark Reference, not a new mark.
 - [x] fCrit's turns that mention an existing tag are saved as Mark References.

@@ -17,7 +17,7 @@ An expanded Thread works as the panel does now: highlighting keeps a phrase, hov
 
 **Blocked by:** 11, 12
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The left panel is gone, and the Insight Canvas fills the screen.
 - [x] Expanding a bubble shows the whole conversation and a message box, and a message sent from it gets fCrit's reply there.

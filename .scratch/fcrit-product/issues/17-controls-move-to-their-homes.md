@@ -70,7 +70,7 @@ This is a move, not a change to what the controls do. The two exceptions are nam
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Checked by hand in `npm run dev:stand-in`, since the repo has no browser tests:
 

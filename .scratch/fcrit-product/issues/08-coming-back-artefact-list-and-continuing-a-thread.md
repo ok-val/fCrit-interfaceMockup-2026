@@ -4,7 +4,7 @@
 
 **Blocked by:** 06
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] After signing in, a tester sees a list of their own Artefacts and can upload a new one.
 - [x] Opening an Artefact shows its circles and its Thread.

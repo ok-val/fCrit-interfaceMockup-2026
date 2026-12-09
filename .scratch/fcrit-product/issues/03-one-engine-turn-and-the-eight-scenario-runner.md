@@ -11,7 +11,7 @@ The instructions state rules in plain words with no sample dialogue (ADR 0004): 
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] One turn can be produced from the command line for a chosen photo and scenario.
 - [x] The runner checks automatically: valid turn JSON; every tag resolves to a real or new mark; exactly one question; every new mark sits near or relates to a mark the user made; no Style labels; any Formal Vocabulary used appears in the knowledge base.

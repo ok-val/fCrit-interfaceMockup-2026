@@ -16,7 +16,7 @@ The window changes only the designer's view: the Canvas Snapshot still carries e
 
 **Blocked by:** 10, 11
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The bars are exactly the days with activity, and a taller bar means more was done.
 - [x] Clicking a month, dragging across a stretch and dragging an edge each set the window.

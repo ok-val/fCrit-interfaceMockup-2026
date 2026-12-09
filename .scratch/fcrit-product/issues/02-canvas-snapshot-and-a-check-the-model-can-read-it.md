@@ -4,7 +4,7 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] A Snapshot can be rendered from a photo and a list of marks, and viewed as an image for checking by eye.
 - [x] Tags are legible and each badge sits clearly on its own circle, including when circles overlap.

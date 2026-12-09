@@ -4,7 +4,7 @@
 
 **Blocked by:** 03, 06
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] A tester's reading of a "reads as" or "open" piece is saved, used in later turns, and fCrit's original is still stored.
 - [x] Scenarios 7 and 8 from the test plan pass on the review page.

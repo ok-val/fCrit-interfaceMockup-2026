@@ -4,7 +4,7 @@
 
 **Blocked by:** 10
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] A tester can start a second Thread on the same Artefact.
 - [x] Bubbles can be dragged, and their positions survive a reload.

@@ -4,7 +4,7 @@
 
 **Blocked by:** 01. It also waits on the owner's larger API credit becoming available.
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The knowledge base's real token count is recorded.
 - [x] The test design and its expected cost are stated and approved before any paid run.

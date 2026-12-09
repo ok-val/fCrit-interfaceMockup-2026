@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The prototype files and their `proto:*` scripts are committed to a `prototype/` branch, not to the working branch, with their verdicts in the commit or a note.
 - [x] The working branch no longer contains the prototype files or scripts.

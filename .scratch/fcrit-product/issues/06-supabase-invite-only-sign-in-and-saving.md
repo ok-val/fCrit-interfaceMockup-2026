@@ -4,7 +4,7 @@
 
 **Blocked by:** 05
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] An invited tester can sign in with the link or with the code; an uninvited email is refused with a plain message.
 - [x] Reloading the page keeps the Artefact, its Thread, its turns and its circles.

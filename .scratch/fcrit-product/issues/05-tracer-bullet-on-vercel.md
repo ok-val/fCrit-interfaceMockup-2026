@@ -4,7 +4,7 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] A photo of any common format and size can be uploaded; the Anatomy is worked out once and never shown as pre-cut parts.
 - [x] A circle dragged into the message sits inline where it was dropped.

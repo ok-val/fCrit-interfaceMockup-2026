@@ -59,8 +59,8 @@ const makeInsightWindowPannable = function () {
     // Where the grid rests before panning follows the viewport's width, so it is read each time.
     const frame = () => ({
         grid: { width: world.offsetWidth, height: world.offsetHeight },
-        canvas: { width: viewport.clientWidth, height: viewport.clientHeight },
-        rest: { x: world.offsetLeft, y: world.offsetTop },
+        viewport: { width: viewport.clientWidth, height: viewport.clientHeight },
+        restingOffset: { x: world.offsetLeft, y: world.offsetTop },
     });
 
     const moveBy = (dx, dy) => {

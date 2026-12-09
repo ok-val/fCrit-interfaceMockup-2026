@@ -7,5 +7,6 @@ test-images/
 .vercel
 .references/
 .env
+.editorconfig
 
 CLAUDE.local.md

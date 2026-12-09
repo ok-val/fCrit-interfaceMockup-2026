@@ -1052,13 +1052,20 @@ button > .tooltip--text {
     pointer-events: auto;
 }
 
+#rail-message {
+  line-height: 1.2rem;
+}
+
 #logo {
     flex: none;
+    display: flex;
+    gap: 12px;
+    align-items: center;
     padding: 6px 10px;
     color: grey;
-    background-color: var(--chat-thread-bg-color);
-    border: 1px solid var(--border-color);
-    border-radius: var(--border-radius);
+    /* background-color: var(--chat-thread-bg-color); */
+    /* border: 1px solid var(--border-color); */
+    /* border-radius: var(--border-radius); */
 }
 
 #logo h1 {
@@ -1071,6 +1078,8 @@ button > .tooltip--text {
 #logo h4 {
     font-size: 0.75rem;
     line-height: 0.8rem;
+    position: relative;
+    bottom: -1px;
 }
 
 #upload {
@@ -1187,19 +1196,22 @@ button > .tooltip--text {
     position: relative;
     width: 44px;
     height: 44px;
-    background-color: var(--ink-dark);
-    border-color: var(--ink-dark);
+    /* White and bordered, like the brush and the highlighter, so it doesn't call for attention */
+    background-color: white;
     border-radius: 8px;
     cursor: pointer;
 }
 
 #new-thread:hover {
-    background-color: #2b2926;
+    background-color: var(--btn-hover-color);
+}
+
+#new-thread:active {
+    background-color: rgb(224, 224, 224);
 }
 
 #new-thread .material-symbols-outlined {
     font-size: 28px;
-    color: white;
 }
 
 /* The corner: the tutorial and the account */

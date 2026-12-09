@@ -8,7 +8,7 @@ import http from "node:http";
 import { spawn } from "node:child_process";
 import { createTestDb, invite, testTransport } from "../server/testing/test-db.mjs";
 
-const PORT = 54399;
+const PORT = Number(process.env.STAND_IN_PORT ?? 54399); // another port, if two run at once
 const db = await createTestDb();
 const users = new Map();
 for (const email of ["ann@example.com", "ben@example.com"]) users.set(email, await invite(db, email));

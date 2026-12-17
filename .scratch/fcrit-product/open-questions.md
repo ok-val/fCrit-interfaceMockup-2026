@@ -48,3 +48,17 @@ Questions to settle later. None blocks the work so far. When one is settled, rec
    - **Still to decide when it is built:** where the new circle lands (at the caret, or at the end of the message if the box has no caret); what happens to a circle whose ◯ is then deleted from the message (Claude's suggestion: it leaves the photo too, so no circle is ever outside its message); and the sentence in the glossary's **Artefact Mark** entry, "A mark enters a turn by being dragged from the Artefact into the message being written", and the one in **Draft** about a circle the message does not yet contain, which both change.
    - **Decided for now:** the draft module keeps today's behaviour. Building (c) is its own change after the module lands.
    - **Settled (2026-12-08):** ticket 16 (`issues/16-a-new-circle-goes-into-the-message.md`) holds the decisions. The circle lands at the caret's last place, or at the end of the message. It leaves the Artefact when its last ◯ leaves the message, and comes back if the ◯ does. The glossary's **Artefact Mark** and **Draft** entries are reworded. Old unplaced circles are dropped.
+
+## From the Hint move (grilling, 2026-12-17)
+
+1. **Should fCrit have a didactic move: an exercise with options, marked on the Artefact?** (raised 2026-12-17, by Val)
+   - **The idea:** fCrit asks a question and offers options for the user to choose from, while making marks on the Artefact. Val's examples: "Do you think this area is similar to this area?", "Do you think this feature is similar to this feature?"
+   - **It also covers relation and contrast exercises:** for instance, when the user feels the chair is heavy, fCrit circles a place that feels light, so they find the heavy one by comparison. This was considered for Hint and moved here: a Hint circles the place fCrit sees the quality in most strongly.
+   - **Decided for now:** noted, not built. Val's remark: it can make interacting with fCrit feel more didactic.
+   - **What exists today:** Compare sets two of the user's *own* marks side by side, and Extend asks whether a quality carries from the user's mark to a related place. Neither lets fCrit propose both places itself.
+   - **To decide then:** whether the options are only words and circles in the turn, or something the user can press; and whether fCrit may choose both places, or one must be the user's.
+
+2. **What are fCrit's first principles?** (raised 2026-12-17, by Val)
+   - **For a later `concept.md`,** which Val plans to create for this repo. It doesn't exist yet.
+   - **Val's starting point:** fCrit helps the user form the habit of taking their time to observe something closely, and of making their observation as specific as possible. It is a partner in that, and in discovering new aspects of the Artefacts they bring. The user has to come in and be active.
+   - **Where it already applies:** Hint stops giving clues after two that the user hasn't used (`GLOSSARY.md`, Move).

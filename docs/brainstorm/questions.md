@@ -7,6 +7,9 @@ What we don't know yet about the vision: questions to answer, assumptions to tes
 1. **Should fCrit ever draw lines on the designer's sketch in Apply?** (raised 2026-12-17; parked by Val)
    - **Why it comes up:** in a crit, the tutor draws on the trace too.
    - **The choice:** drawing is only for the designer, or fCrit may also draw, for instance to show how a principle could apply.
+   - **It depends first on whether Claude can draw well enough (Val, 2026-12-18).** Today Claude gives positions and fCrit's code draws the circle. Lines are untested, and less forgiving than circles.
+   - **Possible test (Claude, not agreed, not run):** a throwaway script asking Claude to trace an edge, carry a curve on, and redraw a line. It costs money, so it needs Val's approval.
+   - **Less pressing now:** collage with cut-outs (opportunity 4) needs no drawing by fCrit.
 
 2. **Which phrases do suggested principles come from?** (raised 2026-12-17)
    - **The choice:** only what the designer said, or also fCrit's phrases that the designer kept by highlighting them.
@@ -24,7 +27,14 @@ What we don't know yet about the vision: questions to answer, assumptions to tes
 6. **Which real moment is this for?** (raised 2026-12-17, not answered yet)
    - Think of a specific designer who couldn't see or say something about a form. What happened, and what did it cost them?
 
-## Settled in this brainstorm (2026-12-17)
+7. **What does fCrit do while the designer makes a collage?** (raised 2026-12-18)
+   - **Options:** stay quiet until asked, suggest cut-outs from the collection, or ask about a change just made.
+   - **Claude's suggestion:** the last one, because it brings the designer back to looking and fits "partner".
+
+## Settled in this brainstorm (2026-12-17 and 2026-12-18)
+
+- **Is Apply about making?** No. It is about using the principles, on any Artefact, the designer's own or not (opportunity 1).
+- **What is a cut-out for?** To be laid on the Artefact, with its principle, as in a collage (opportunity 4).
 
 - **How do insights build up across Artefacts?** fCrit suggests principles from the designer's history, and the designer chooses (opportunity 2). Val first leaned toward combining gathering by use with a deliberate choice; this is that combination.
 - **Who writes a principle's wording?** fCrit may suggest it in its own words, and the designer can reword it (opportunity 2).
@@ -37,6 +47,7 @@ None of these has evidence yet.
 
 - Looking closely at other people's Artefacts changes how a designer designs.
 - Designers will stop in the middle of a design to bring a sketch into fCrit.
+- Laying cut-outs on an Artefact makes designers look more closely, rather than shuffle pieces around.
 - A principle found on one Artefact is useful on another, and on the designer's own sketch.
 - Designers will reword or reject a suggested principle when it doesn't fit, rather than accepting it because it sounds good.
 

@@ -59,6 +59,6 @@ Questions to settle later. None blocks the work so far. When one is settled, rec
    - **To decide then:** whether the options are only words and circles in the turn, or something the user can press; and whether fCrit may choose both places, or one must be the user's.
 
 2. **What are fCrit's first principles?** (raised 2026-12-17, by Val)
-   - **To settle in `docs/brainstorm/concept.md`,** which now holds the starting point below.
+   - **To settle in `docs/brainstorm/concept.md`,** which now holds the current wording (2026-12-18). Below is where it started.
    - **Val's starting point:** fCrit helps the user form the habit of taking their time to observe something closely, and of making their observation as specific as possible. It is a partner in that, and in discovering new aspects of the Artefacts they bring. The user has to come in and be active.
    - **Where it already applies:** Hint stops giving clues after two that the user hasn't used (`GLOSSARY.md`, Move).
